@@ -1,0 +1,25 @@
+[project]
+name = "benchmark-mean"
+description = "Benchopt benchmark of the convergence of iterative means of SPD matrices in pyRiemann"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "benchopt>=1.11.0",
+    "pyriemann",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.uv.sources]
+pyriemann = { git = "https://github.com/pyRiemann/pyRiemann", branch = "master" }
+
+[tool.ruff]
+line-length = 79
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
