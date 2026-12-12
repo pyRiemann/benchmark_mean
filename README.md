@@ -45,7 +45,7 @@ in `outputs/` (parquet and HTML).
 ## Test
 
 ```bash
-uv run ruff check .
+uvx pre-commit run --all-files  # ruff, commit message, file size
 uv run pytest
 uv run benchopt test . --skip-install
 ```
