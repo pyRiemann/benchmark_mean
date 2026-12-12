@@ -1,0 +1,16 @@
+# Step 1 of pyRiemann#429: absolute vs relative stopping criterion (parameter
+# crit, branch feature/mean-convergence-criterion of pyRiemann), at three
+# scales of the same matrices. With tol > 0 the curves stop where the
+# criterion stops the mean; dist_ref at the last point is the error at stop.
+#   PYTHONPATH=<checkout of the branch> uv run benchopt run . --config configs/crit.yml
+n-repetitions: 1
+max-runs: 20
+timeout: 10m
+
+dataset:
+  - "Simulated[n_matrices=20,n_channels=8,scale=[1e-12,1.0,1e6],cond=100.0,kernel=none]"
+
+solver:
+  - "logdet[tol=1e-6,crit=[absolute,relative]]"
+  - "thompson[tol=1e-6,crit=[absolute,relative]]"
+  - "wasserstein[tol=1e-6,crit=[absolute,relative]]"

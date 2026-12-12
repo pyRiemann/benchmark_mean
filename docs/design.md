@@ -256,6 +256,25 @@ uv add "pyriemann @ git+https://github.com/pyRiemann/pyRiemann" --branch <branch
 (the commit is pinned in `uv.lock`; `uv lock --upgrade-package pyriemann`
 follows the branch).
 
+`configs/crit.yml` compares `crit="absolute"` and `crit="relative"` at
+`tol=1e-6` on the same matrices scaled by 1e-12, 1 and 1e6. First run
+(2026-12-12, branch `feature/mean-convergence-criterion` of the sylvchev fork,
+20 SPD matrices 8 x 8, condition number 100), `dist_ref` where the mean stops:
+
+| mean | crit | scale 1e-12 | scale 1 | scale 1e6 |
+|---|---|---|---|---|
+| logdet | absolute | 1.1e+00 | 2.6e-07 | 2.4e-13 |
+| logdet | relative | 3.1e-06 | 3.1e-06 | 3.1e-06 |
+| thompson | absolute | 1.8e-01 | 1.4e-04 | 3.7e-04 |
+| thompson | relative | 3.8e-04 | 3.8e-04 | 3.8e-04 |
+| wasserstein | absolute | 4.0e-02 | 1.6e-08 | 3.7e-12 |
+| wasserstein | relative | 1.7e-06 | 1.7e-06 | 1.7e-06 |
+
+With the absolute criterion the mean stops at once at scale 1e-12 and runs
+longer than needed at scale 1e6; with the relative one the error does not
+depend on the units. The Thompson errors at 1e-4 reflect its sublinear
+convergence, and the reference itself (500 iterations) is not exact there.
+
 ## Not covered yet
 
 - Sample weights, HPD matrices, PyTorch backend.
