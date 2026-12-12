@@ -39,7 +39,7 @@ uv run benchopt run . -s riemann -s logdet \
 ```
 
 Without selection, `uv run benchopt run .` runs the full default grid
-(54 datasets, 10 solver configurations): use a cluster. Results are written
+(162 datasets, 12 solver configurations): use a cluster. Results are written
 in `outputs/` (parquet and HTML).
 
 ## Test

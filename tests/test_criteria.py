@@ -1,9 +1,15 @@
 import numpy as np
 import pytest
 from pyriemann.datasets import make_matrices
-from pyriemann.geometry.mean import mean_functions
+from pyriemann.geometry.distance import distance_wasserstein
+from pyriemann.geometry.mean import mean_functions, mean_wasserstein
 
-from benchmark_utils.criteria import criteria, fixed_point_residual
+from benchmark_utils.criteria import (
+    bw_distance,
+    bw_gradient,
+    criteria,
+    fixed_point_residual,
+)
 
 
 @pytest.mark.parametrize(
@@ -34,3 +40,42 @@ def test_unit_free_criteria_scale_invariant():
             assert crit_c[key] == pytest.approx(c * value, rel=1e-6)
         else:
             assert crit_c[key] == pytest.approx(value, rel=1e-6)
+
+
+def _car(X):
+    P = np.eye(X.shape[-1]) - 1 / X.shape[-1]  # average reference, rank n-1
+    return P @ X @ P
+
+
+@pytest.mark.filterwarnings("ignore:Convergence not reached")
+@pytest.mark.parametrize("rank", [None, 2, 3])
+def test_bw_gradient_zero_at_wasserstein_mean(rank):
+    X = make_matrices(6, 3, "spd", np.random.RandomState(0))
+    if rank == 2:
+        X = _car(X)  # common kernel: only the fixed-rank mean is defined
+    M = mean_wasserstein(X, tol=0, maxiter=500, rank=rank)
+    assert bw_gradient(X, M, rank) < 1e-10
+    assert bw_gradient(X, X.mean(axis=0), rank) > 1e-3
+
+
+def test_bw_distance():
+    A, B = make_matrices(2, 3, "spd", np.random.RandomState(0))
+    expected = distance_wasserstein(A, B) / np.sqrt(np.trace(B))
+    assert bw_distance(A, B) == pytest.approx(expected, rel=1e-8)
+    assert bw_distance(_car(A), _car(A), rank=2) < 1e-15
+
+
+def test_psd_criteria_scale_invariant():
+    X = _car(make_matrices(6, 3, "spd", np.random.RandomState(0)))
+    M_prev, M, M_ref = X[0], X[1], X.mean(axis=0)
+    crit = criteria("wasserstein", X, M, M_prev, M_ref, spd=False, rank=2)
+    assert np.isnan(crit["grad_riemann"])
+    c = 1e-12
+    crit_c = criteria(
+        "wasserstein", c * X, c * M, c * M_prev, c * M_ref, spd=False, rank=2
+    )
+    for key, value in crit.items():
+        if key == "abs_update":
+            assert crit_c[key] == pytest.approx(c * value, rel=1e-6)
+        else:
+            assert crit_c[key] == pytest.approx(value, rel=1e-6, nan_ok=True)

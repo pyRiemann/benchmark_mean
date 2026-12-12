@@ -1,14 +1,15 @@
 import warnings
 
+import numpy as np
 from benchopt import BaseSolver
 from pyriemann.geometry.mean import mean_functions
 
 
 class MeanSolver(BaseSolver):
-    """Run ``mean_functions[name]`` of pyRiemann for ``maxiter=n_iter``.
+    """Run ``mean_functions[mean]`` of pyRiemann for ``maxiter=n_iter``.
 
-    The solver name is the key of the mean in
-    ``pyriemann.geometry.mean.mean_functions``.
+    ``mean`` is the key of the mean in
+    ``pyriemann.geometry.mean.mean_functions``, the solver name by default.
     """
 
     sampling_strategy = "iteration"
@@ -17,21 +18,33 @@ class MeanSolver(BaseSolver):
     # passed to pyRiemann only when set
     parameters = {"tol": [0.0], "crit": [None]}
 
+    mean = None  # key of the mean, None for the solver name
     tol_name = "tol"  # name of the tolerance parameter of the mean
     mean_params = ()  # solver parameters forwarded to the mean
     ref_maxiter = 500  # iterations of the reference mean
     ref_tol = 0.0
     max_matrices = None  # skip larger datasets
+    # kernels of the data (attribute kernel of the datasets) the mean accepts:
+    # "none" (SPD), "independent" or "common" to all matrices
+    kernels = ("none",)
 
     def skip(self):
+        kernel = self.dataset_.kernel
+        if kernel not in self.kernels:
+            return f"undefined for PSD inputs with {kernel} kernels"
         n_matrices = self.dataset_.n_matrices
         if self.max_matrices is not None and n_matrices > self.max_matrices:
             return f"too slow for n_matrices > {self.max_matrices}"
 
+    def get_mean_params(self, X):
+        """Parameters forwarded to the mean, also passed to the criteria."""
+        return {k: getattr(self, k) for k in self.mean_params}
+
     def set_objective(self, X):
         self.X = X
-        self.params = {k: getattr(self, k) for k in self.mean_params}
-        self.M_ref = self._mean(self.ref_maxiter, self.ref_tol)
+        self.mean = self.mean or self.name
+        self.params = self.get_mean_params(X)
+        self.ref_iter, self.M_ref = self._reference()
 
     def _mean(self, maxiter, tol):
         kwargs = {self.tol_name: tol, **self.params}
@@ -39,7 +52,40 @@ class MeanSolver(BaseSolver):
             kwargs["crit"] = self.crit
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", "Convergence not reached")
-            return mean_functions[self.name](self.X, maxiter=maxiter, **kwargs)
+            # NaN of a breakdown, recorded by the criteria
+            warnings.filterwarnings("ignore", "invalid value", RuntimeWarning)
+            try:
+                return mean_functions[self.mean](
+                    self.X, maxiter=maxiter, **kwargs
+                )
+            except ValueError as e:
+                if "positive definite" not in str(e):
+                    raise
+                return np.full(self.X.shape[1:], np.nan)  # breakdown
+
+    def _valid(self, M):
+        """Whether M is finite, and positive definite on SPD inputs."""
+        if not np.isfinite(M).all():
+            return False
+        return self.dataset_.kernel != "none" or np.linalg.eigvalsh(M)[0] > 0
+
+    def _reference(self):
+        """Number of iterations and reference mean.
+
+        After a breakdown, the reference is the last valid iterate.
+        """
+        M_ref = self._mean(self.ref_maxiter, self.ref_tol)
+        if self._valid(M_ref):
+            return self.ref_maxiter, M_ref
+        # shortcut: bisection assumes that a breakdown is never recovered
+        lo, hi = 0, self.ref_maxiter
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if self._valid(self._mean(mid, self.ref_tol)):
+                lo = mid
+            else:
+                hi = mid
+        return lo, self._mean(lo, self.ref_tol)
 
     def run(self, n_iter):
         self.n_iter = n_iter
@@ -52,6 +98,7 @@ class MeanSolver(BaseSolver):
             "M": self.M,
             "M_prev": M_prev,
             "M_ref": self.M_ref,
-            "mean": self.name,
+            "ref_iter": self.ref_iter,
+            "mean": self.mean,
             "params": self.params,
         }

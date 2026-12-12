@@ -1,15 +1,83 @@
 """Convergence criteria of means of SPD matrices, see docs/design.md."""
 
+from functools import partial
+
 import numpy as np
 from pyriemann.geometry.base import invsqrtm, logm, powm, sqrtm
 from pyriemann.geometry.distance import distance_functions, distance_riemann
+from pyriemann.optimization.positive_semidefinite import (
+    _closest_representative,
+    _fixed_rank_factor,
+)
 
 # means minimizing the mean squared distance of their metric
 COST_METRICS = ("riemann", "logdet", "wasserstein", "thompson")
+CRITERIA = (
+    "dist_ref",
+    "grad_riemann",
+    "grad_bw",
+    "residual",
+    "cost_excess",
+    "abs_update",
+    "rel_update",
+    "dist_update",
+    "min_eig",
+)
 
 
 def _norm(A):
     return float(np.linalg.norm(A, ord="fro"))
+
+
+def bw_distance(A, B, rank=None):
+    """Bures-Wasserstein distance relative to ``B``, defined on PSD matrices.
+
+    Parameters
+    ----------
+    A, B : ndarray, shape (n, n)
+        PSD matrices of rank at most ``rank``.
+    rank : int | None
+        Rank of the factors, None for ``n``.
+
+    Returns
+    -------
+    dist : float
+        ``d_BW(A, B) / d_BW(B, 0)``, invariant to ``A -> c A, B -> c B``.
+        Computed as the Procrustes distance ``min_Q || Y_A - Y_B Q ||_F``
+        between factors ``A = Y_A Y_A^T``: unlike the trace formula, it is
+        accurate near zero.
+    """
+    rank = rank or A.shape[-1]
+    YA, YB = _fixed_rank_factor(A, rank), _fixed_rank_factor(B, rank)
+    return _norm(YA - _closest_representative(YB, YA)) / _norm(YB)
+
+
+def bw_gradient(X, M, rank=None):
+    """Relative Bures-Wasserstein gradient of the Wasserstein cost.
+
+    Parameters
+    ----------
+    X : ndarray, shape (n_matrices, n, n)
+        PSD matrices.
+    M : ndarray, shape (n, n)
+        Current estimate of the mean, PSD of rank at most ``rank``.
+    rank : int | None
+        Rank of the mean, None for ``n``.
+
+    Returns
+    -------
+    grad : float
+        ``|| Y - mean_i X_i^{1/2} Q_i ||_F / || Y ||_F``, with ``M = Y Y^T``,
+        ``Y`` of size ``n x rank`` and ``Q_i`` the polar factor of
+        ``X_i^{1/2} Y``: the gradient of ``mean_i d_BW^2(Y Y^T, X_i) / 2``
+        in the quotient geometry of fixed-rank PSD matrices, relative to
+        ``d_BW(M, 0)``. Zero at the fixed point of ``mean_wasserstein``
+        (full rank or ``rank``), invariant to ``X -> c X, M -> c M``.
+    """
+    n = M.shape[-1]
+    Y = _fixed_rank_factor(M, rank or n)
+    Yx = _fixed_rank_factor(X, n)
+    return _norm(Y - _closest_representative(Yx, Y).mean(axis=0)) / _norm(Y)
 
 
 def fixed_point_residual(mean, X, M, p=None):
@@ -49,7 +117,7 @@ def fixed_point_residual(mean, X, M, p=None):
     return _norm(R)
 
 
-def criteria(mean, X, M, M_prev, M_ref, p=None):
+def criteria(mean, X, M, M_prev, M_ref, spd=True, p=None, rank=None):
     """Candidate stopping criteria and true error of an iterate.
 
     Parameters
@@ -57,37 +125,53 @@ def criteria(mean, X, M, M_prev, M_ref, p=None):
     mean : str
         Name of the mean, key of ``pyriemann.geometry.mean.mean_functions``.
     X : ndarray, shape (n_matrices, n, n)
-        SPD matrices.
+        SPD or PSD matrices.
     M : ndarray, shape (n, n)
         Iterate ``M_k``.
     M_prev : ndarray, shape (n, n) | None
         Previous iterate ``M_{k-1}``, None for ``k = 0``.
     M_ref : ndarray, shape (n, n)
         Reference mean, computed with many iterations.
+    spd : bool
+        Whether X are SPD. Otherwise X are PSD: the affine-invariant criteria
+        are NaN and the distances are Bures-Wasserstein.
     p : float | None
         Exponent of the power mean.
+    rank : int | None
+        Rank of the fixed-rank Wasserstein mean.
 
     Returns
     -------
     crit : dict of float
-        Criteria defined in docs/design.md.
+        Criteria defined in docs/design.md, NaN after a breakdown of the mean
+        (non-finite iterate, or not positive definite on SPD inputs) but
+        ``min_eig``.
     """
-    crit = {
-        "dist_ref": float(distance_riemann(M, M_ref)),
-        "grad_riemann": fixed_point_residual("riemann", X, M),
-        "residual": fixed_point_residual(mean, X, M, p),
-        "cost_excess": np.nan,
-        "abs_update": np.nan,
-        "rel_update": np.nan,
-        "dist_update": np.nan,
-    }
-    if mean in COST_METRICS:
-        dist = distance_functions[mean]
-        cost = dist(X, M, squared=True).mean()
-        cost_ref = dist(X, M_ref, squared=True).mean()
+    crit = dict.fromkeys(CRITERIA, np.nan)
+    if not np.isfinite(M).all():
+        return crit  # breakdown of the mean
+    eigvals = np.linalg.eigvalsh(M)
+    crit["min_eig"] = float(eigvals[0] / eigvals[-1])
+    if spd and eigvals[0] <= 0:
+        return crit  # loss of positive definiteness
+
+    # affine-invariant geometry on SPD inputs, Bures-Wasserstein on PSD
+    dist = distance_riemann if spd else partial(bw_distance, rank=rank)
+    crit["dist_ref"] = float(dist(M, M_ref))
+    crit["grad_bw"] = bw_gradient(X, M, rank)
+    if spd:
+        crit["grad_riemann"] = fixed_point_residual("riemann", X, M)
+    if mean == "wasserstein" and (rank is not None or not spd):
+        crit["residual"] = crit["grad_bw"]  # fixed point of the factors
+    elif spd:
+        crit["residual"] = fixed_point_residual(mean, X, M, p)
+    if mean in COST_METRICS and (spd or mean == "wasserstein"):
+        cost_dist = distance_functions[mean]
+        cost = cost_dist(X, M, squared=True).mean()
+        cost_ref = cost_dist(X, M_ref, squared=True).mean()
         crit["cost_excess"] = float(cost / cost_ref - 1)
     if M_prev is not None:
         crit["abs_update"] = _norm(M - M_prev)
         crit["rel_update"] = crit["abs_update"] / _norm(M_prev)
-        crit["dist_update"] = float(distance_riemann(M, M_prev))
+        crit["dist_update"] = float(dist(M, M_prev))
     return crit
