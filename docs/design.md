@@ -32,8 +32,19 @@ of condition number `cond` (eigenvalues log-spaced around 1, random
 eigenvectors), `S_i` a symmetric Gaussian matrix normalized so that the
 eigenvalues of `sigma S_i` lie roughly in `[-2 sigma, 2 sigma]`, and `s` the
 scale factor (1e-12 mimics EEG covariances in V²). Parameters: `n_matrices`,
-`n_channels`, `scale`, `cond`, `sigma`; the seed comes from benchopt
-(`--seed`, one draw per repetition). Weights are uniform.
+`n_channels`, `scale`, `cond`, `sigma`, `kernel`; the seed comes from
+benchopt (`--seed`, one draw per repetition). Weights are uniform.
+
+`kernel` makes PSD inputs, `X_i <- P_i X_i P_i` with `P_i` an orthogonal
+projector:
+
+- `none`: SPD inputs;
+- `common`: `P = I - 1 1^T / n`, the average reference: rank `n - 1`, kernel
+  spanned by the vector of ones, shared by all matrices (EEG covariances
+  with common average reference);
+- `independent`: `P_i` projects on a random subspace of dimension `n // 2`,
+  one per matrix (covariances estimated from `n / 2` samples). With few
+  matrices, their Wasserstein barycenter is itself singular.
 
 ## Criteria (objective)
 
@@ -43,13 +54,17 @@ returns:
 
 | Column | Definition | Unit-free | Used today by |
 |:--|:--|:--|:--|
-| `dist_ref` | `d_R(M, M_ref)`, true error (monitored by benchopt) | yes | |
+| `dist_ref` | true error: `d_R(M, M_ref)` on SPD inputs, `d_BW(M, M_ref) / d_BW(M_ref, 0)` on PSD inputs | yes | |
 | `grad_riemann` | `\|\| mean_i log Y_i \|\|_F`, Riemannian gradient of the Karcher cost | yes | `mean_riemann` |
+| `grad_bw` | `\|\| Y - mean_i X_i^{1/2} Q_i \|\|_F / \|\| Y \|\|_F`, relative Bures-Wasserstein gradient of the Wasserstein cost (below) | yes | `mean_wasserstein(rank=r)`, not relative |
 | `residual` | residual of the mean's own fixed-point equation in whitened coordinates (below) | yes | |
 | `cost_excess` | `F(M) / F(M_ref) - 1`, `F` = mean squared distance of the mean's own metric | yes | |
 | `abs_update` | `\|\| M_k - M_{k-1} \|\|_F` | no | `mean_logdet`, `mean_thompson` |
 | `rel_update` | `\|\| M_k - M_{k-1} \|\|_F / \|\| M_{k-1} \|\|_F` (`_compute_crit(Mnew - M, M)` of #429) | yes | `mean_alm`, `mean_bmp`, `mean_cheap` (spectral norm, on an internal iterate) |
-| `dist_update` | `d_R(M_k, M_{k-1})`, affine-invariant step length | yes | |
+| `dist_update` | step length, `d_R(M_k, M_{k-1})` on SPD inputs, `d_BW(M_k, M_{k-1}) / d_BW(M_{k-1}, 0)` on PSD inputs | yes | |
+| `min_eig` | `lambda_min(M) / lambda_max(M)`, loss of positive definiteness | yes | |
+| `ref_iter` | iterations of `M_ref`, below `ref_maxiter` after a breakdown | | |
+| `monitor` | `dist_ref`, 0 after a breakdown (monitored by benchopt) | | |
 
 Fixed-point residuals (`residual`), all zero at the solution:
 
@@ -61,7 +76,8 @@ Fixed-point residuals (`residual`), all zero at the solution:
 - Wasserstein: `mean_i T_i - I`, `T_i = M^{-1/2} (M^{1/2} X_i M^{1/2})^{1/2}
   M^{-1/2}` being the optimal transport map from `M` to `X_i`. It is
   unit-free, whereas `mean_wasserstein` stops on
-  `J = (mean_i T_i - I) M + M (mean_i T_i - I)`, which scales with `M`;
+  `J = (mean_i T_i - I) M + M (mean_i T_i - I)`, which scales with `M`.
+  On PSD inputs, and for the fixed-rank mean, it is `grad_bw`;
 - Thompson, ALM, BMP, cheap, ALE: no such equation, NaN.
 
 `cost_excess` is defined for Riemann, log-det, Wasserstein and Thompson
@@ -71,19 +87,79 @@ the sum of squared Thompson distances: the column is informative only.
 The update criteria need `M_{k-1}`: `get_result` recomputes it outside the
 timed `run`, which doubles the compute but not the reported time.
 
+### PSD inputs
+
+Every criterion that whitens by `M^{-1/2}` or takes the logarithm of `X_i`
+is undefined on PSD inputs and is NaN there: `grad_riemann`, the whitened
+residuals, `cost_excess` of the affine-invariant, log-det and Thompson
+metrics, and the affine-invariant distances. The PSD criteria come from the
+Bures-Wasserstein (BW) geometry, the only one of pyRiemann's iterative means
+defined on PSD matrices. `d_BW(cA, cB) = sqrt(c) d_BW(A, B)`, so the BW
+distances are divided by `d_BW(M_ref, 0) = sqrt(tr M_ref)` to be unit-free;
+`cost_excess` and `rel_update` are ratios, hence unit-free; `abs_update`
+is not. `min_eig` is a ratio of eigenvalues, about 0 on PSD inputs. Unlike
+`d_R`, `d_BW` is orthogonally invariant only: the conditioning `cond`
+changes the PSD criteria.
+
+`grad_bw` follows the quotient geometry of fixed-rank PSD matrices
+(Massart and Absil, SIMAX 2020), used by `mean_wasserstein(rank=r)`. With
+`M = Y Y^T`, `Y` of size `n x r`, the cost is
+`f(Y) = mean_i d_BW^2(Y Y^T, X_i) / 2 = mean_i min_Q || Y - X_i^{1/2} Q ||_F^2 / 2`,
+its gradient is `Y - mean_i X_i^{1/2} Q_i`, `Q_i` (`n x r`) being the polar
+factor of `X_i^{1/2} Y`, and the mean iterates `Y <- Y - grad f(Y)`: it stops
+on `|| grad f(Y) ||_F`, which scales as `sqrt(c)`. `grad_bw` divides it by
+`|| Y ||_F = d_BW(M, 0)`. For SPD `M` and `r = n`,
+`grad f(Y) = (I - mean_i T_i) M^{1/2}` up to a rotation, whose squared norm
+`tr((I - mean_i T_i) M (I - mean_i T_i))` is the squared BW norm of the
+Riemannian gradient: `grad_bw` is the BW analogue of `grad_riemann`. It is
+computed for every mean, with `r = n` but for the fixed-rank mean.
+
+Precision: the trace formula of `d_BW` (`distance_wasserstein`) loses half
+the digits, its floor being about `sqrt(eps) = 1e-8` relative. The BW
+distances of the criteria are Procrustes distances between factors,
+`min_Q || Y_A - Y_B Q ||_F`, accurate to about `1e-15` when the factors have
+the rank of the matrices. Factors of rank `n` of a singular matrix contain
+square roots of rounding errors, so the floor is again about `1e-8`: for
+`rank="full"` on PSD inputs, and for `cost_excess` (trace formula).
+
+### Breakdown
+
+A mean breaks down when pyRiemann raises on a matrix that is not positive
+definite, when it returns a non-finite matrix, or, on SPD inputs, a matrix
+that is not positive definite. The solver returns NaN, and the criteria
+are NaN but `min_eig`. benchopt drops a run whose monitored value is NaN
+(status "diverged"), so the objective monitors `monitor`, which is 0 after
+a breakdown: the run stops after `patience` evaluations and keeps its
+trajectory. When the reference breaks down, `M_ref` is the last valid
+iterate, found by bisection on `maxiter` (`ref_iter < ref_maxiter`), and
+`dist_ref` is a distance to that iterate, not an error.
+
 ## Solvers
 
 One file per mean in `solvers/`, the file name being the key of
-`pyriemann.geometry.mean.mean_functions`. They share
-`benchmark_utils/solver.py`: run the mean with `maxiter=k`, silence the
-"Convergence not reached" warning, compute `M_ref` once in `set_objective`.
+`pyriemann.geometry.mean.mean_functions` (attribute `mean` otherwise).
+They share `benchmark_utils/solver.py`: run the mean with `maxiter=k`,
+silence the "Convergence not reached" warning, compute `M_ref` once in
+`set_objective`, and skip the datasets whose `kernel` is not in their
+attribute `kernels` (only `none` by default: SPD inputs).
 
 - `riemann`, `logdet`, `wasserstein`, `thompson`, `ale`, `cheap`;
 - `power` with `p` in {-0.5, 0.5} (`p = 0` is `mean_riemann`);
 - `alm` runs only for `n_matrices <= 4`: it forwards `tol` and `maxiter` to its
   recursion, so with `tol=0` the cost grows as `k^(n_matrices - 2)`; its
   reference uses its defaults (`tol=1e-14`, `maxiter=100`);
-- `bmp` runs only for `n_matrices <= 6` (factorial cost of the recursion).
+- `bmp` runs only for `n_matrices <= 6` (factorial cost of the recursion);
+- `wasserstein` (inductive, full rank) needs `M^{-1/2}`: it skips common
+  kernels, whose mean is singular from its initialization (the arithmetic
+  mean), and breaks down on independent kernels when the barycenter is
+  singular;
+- `wasserstein_rank`: `mean_wasserstein(rank=r)` with `rank` in {`full`,
+  `data`}, `full` being `n` and `data` the largest numerical rank of the
+  `X_i` (`n - 1` for common kernels, `n // 2` for independent ones; skipped
+  on SPD inputs). It runs on all kernels.
+
+No solver for the arithmetic mean: it is the iterate `k = 0` of the
+Wasserstein means.
 
 `dist_ref` only measures the error if the reference is converged: for the
 sublinear Thompson inductive mean (step `1/(k+1)`), it underestimates the
@@ -109,7 +185,6 @@ follows the branch).
   (76 electrodes, 1776 matrices), its iterate loses positive definiteness at
   iteration 3 (minimal eigenvalue 2.7e-2, then 2.1e-7, then -2.5e-16): the
   step rule (`nu` multiplied by 0.95 or 0.5 after the step, without line
-  search) does not bound the step. It needs a dataset with masks or NaN, a
-  real-data dataset, and a criterion on the minimal eigenvalue of `M`.
-- Fixed-rank Wasserstein mean (`rank`), PSD inputs, sample weights, HPD
-  matrices, PyTorch backend.
+  search) does not bound the step. It needs a dataset with masks or NaN and
+  a real-data dataset.
+- Sample weights, HPD matrices, PyTorch backend.
