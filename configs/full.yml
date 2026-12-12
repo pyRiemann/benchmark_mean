@@ -1,0 +1,11 @@
+# Full grid, for a cluster (hours): uv sync --group eeg, then
+# uv run benchopt run . --config configs/full.yml
+# Covariances are cached in $BENCHMARK_MEAN_CACHE (default ~/.cache/benchmark_mean).
+n-repetitions: 3
+max-runs: 30
+timeout: 1h
+
+dataset:
+  - Simulated
+  - BNCI2014_001
+  - Masked

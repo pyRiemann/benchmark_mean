@@ -1,0 +1,10 @@
+# Smoke run on real EEG, subject 1, about a minute; needs MOABB and the data
+# of BNCI2014_001 in MNE_DATA: uv sync --group eeg, then
+# uv run benchopt run . --config configs/eeg_smoke.yml
+n-repetitions: 1
+max-runs: 8
+timeout: 60
+
+dataset:
+  - "BNCI2014_001[subject=1,estimator=scm,n_matrices=20]"
+  - "Masked[subject=1,n_matrices=100]"
