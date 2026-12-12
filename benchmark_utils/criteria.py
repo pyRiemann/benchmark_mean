@@ -29,6 +29,14 @@ def _norm(A):
     return float(np.linalg.norm(A, ord="fro"))
 
 
+def is_pd(M):
+    """Whether M is numerically positive definite (finite, well-conditioned)."""
+    if not np.isfinite(M).all():
+        return False
+    eigvals = np.linalg.eigvalsh(M)
+    return eigvals[0] > len(eigvals) * np.finfo(M.dtype).eps * eigvals[-1]
+
+
 def bw_distance(A, B, rank=None):
     """Bures-Wasserstein distance relative to ``B``, defined on PSD matrices.
 
@@ -117,7 +125,56 @@ def fixed_point_residual(mean, X, M, p=None):
     return _norm(R)
 
 
-def criteria(mean, X, M, M_prev, M_ref, spd=True, p=None, rank=None):
+def masked_residuals(X, masks, M):
+    """Direction of the masked mean and gradient of the masked cost.
+
+    Parameters
+    ----------
+    X : ndarray, shape (n_matrices, n, n)
+        SPD matrices.
+    masks : list of ndarray, shape (n, n_i)
+        Semi-orthogonal masks ``U_i``.
+    M : ndarray, shape (n, n)
+        Current estimate of the mean.
+
+    Returns
+    -------
+    residual : float
+        ``|| M^{-1/2} J M^{-1/2} ||_F``, ``J`` being the direction of
+        ``maskedmean_riemann``, ``mean_i U_i M_i^{1/2} L_i M_i^{1/2} U_i^T``
+        with ``M_i = U_i^T M U_i`` and
+        ``L_i = log(M_i^{-1/2} U_i^T X_i U_i M_i^{-1/2})``.
+    grad : float
+        ``|| M^{1/2} (mean_i U_i M_i^{-1/2} L_i M_i^{-1/2} U_i^T) M^{1/2} ||_F``,
+        Riemannian gradient of the masked cost
+        ``mean_i d_R^2(U_i^T M U_i, U_i^T X_i U_i) / 2`` in whitened
+        coordinates. Both are invariant to ``X -> c X, M -> c M``, and equal
+        for masks of rank n.
+    """
+    J, G = np.zeros_like(M), np.zeros_like(M)
+    for x, u in zip(X, masks, strict=True):
+        m = u.T @ M @ u
+        m12, mm12 = sqrtm(m), invsqrtm(m)
+        L = logm(mm12 @ u.T @ x @ u @ mm12)
+        J += u @ m12 @ L @ m12 @ u.T
+        G += u @ mm12 @ L @ mm12 @ u.T
+    M12, Mm12 = sqrtm(M), invsqrtm(M)
+    return _norm(Mm12 @ J @ Mm12) / len(X), _norm(M12 @ G @ M12) / len(X)
+
+
+def masked_cost(X, masks, M):
+    """Mean squared affine-invariant distance between masked matrices."""
+    return np.mean(
+        [
+            distance_riemann(u.T @ M @ u, u.T @ x @ u, squared=True)
+            for x, u in zip(X, masks, strict=True)
+        ]
+    )
+
+
+def criteria(
+    mean, X, M, M_prev, M_ref, spd=True, masks=None, p=None, rank=None
+):
     """Candidate stopping criteria and true error of an iterate.
 
     Parameters
@@ -135,6 +192,8 @@ def criteria(mean, X, M, M_prev, M_ref, spd=True, p=None, rank=None):
     spd : bool
         Whether X are SPD. Otherwise X are PSD: the affine-invariant criteria
         are NaN and the distances are Bures-Wasserstein.
+    masks : list of ndarray, shape (n, n_i) | None
+        Masks of the masked means.
     p : float | None
         Exponent of the power mean.
     rank : int | None
@@ -152,7 +211,7 @@ def criteria(mean, X, M, M_prev, M_ref, spd=True, p=None, rank=None):
         return crit  # breakdown of the mean
     eigvals = np.linalg.eigvalsh(M)
     crit["min_eig"] = float(eigvals[0] / eigvals[-1])
-    if spd and eigvals[0] <= 0:
+    if spd and not is_pd(M):
         return crit  # loss of positive definiteness
 
     # affine-invariant geometry on SPD inputs, Bures-Wasserstein on PSD
@@ -165,6 +224,10 @@ def criteria(mean, X, M, M_prev, M_ref, spd=True, p=None, rank=None):
         crit["residual"] = crit["grad_bw"]  # fixed point of the factors
     elif spd:
         crit["residual"] = fixed_point_residual(mean, X, M, p)
+    if masks is not None:  # the masked cost replaces the Karcher cost
+        crit["residual"], crit["grad_riemann"] = masked_residuals(X, masks, M)
+        cost = masked_cost(X, masks, M) / masked_cost(X, masks, M_ref)
+        crit["cost_excess"] = float(cost - 1)
     if mean in COST_METRICS and (spd or mean == "wasserstein"):
         cost_dist = distance_functions[mean]
         cost = cost_dist(X, M, squared=True).mean()

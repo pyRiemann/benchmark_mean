@@ -4,6 +4,8 @@ import numpy as np
 from benchopt import BaseSolver
 from pyriemann.geometry.mean import mean_functions
 
+from benchmark_utils.criteria import is_pd
+
 
 class MeanSolver(BaseSolver):
     """Run ``mean_functions[mean]`` of pyRiemann for ``maxiter=n_iter``.
@@ -27,11 +29,14 @@ class MeanSolver(BaseSolver):
     # kernels of the data (attribute kernel of the datasets) the mean accepts:
     # "none" (SPD), "independent" or "common" to all matrices
     kernels = ("none",)
+    masked = False  # whether the mean takes masks, and only masked data
 
     def skip(self):
         kernel = self.dataset_.kernel
         if kernel not in self.kernels:
             return f"undefined for PSD inputs with {kernel} kernels"
+        if getattr(self.dataset_, "masked", False) != self.masked:
+            return "masked mean" if self.masked else "masked data"
         n_matrices = self.dataset_.n_matrices
         if self.max_matrices is not None and n_matrices > self.max_matrices:
             return f"too slow for n_matrices > {self.max_matrices}"
@@ -40,11 +45,15 @@ class MeanSolver(BaseSolver):
         """Parameters forwarded to the mean, also passed to the criteria."""
         return {k: getattr(self, k) for k in self.mean_params}
 
-    def set_objective(self, X):
-        self.X = X
+    def set_objective(self, X, masks=None):
+        self.X, self.masks = X, masks
         self.mean = self.mean or self.name
         self.params = self.get_mean_params(X)
         self.ref_iter, self.M_ref = self._reference()
+
+    def call_mean(self, maxiter, **kwargs):
+        """Run the mean of pyRiemann."""
+        return mean_functions[self.mean](self.X, maxiter=maxiter, **kwargs)
 
     def _mean(self, maxiter, tol):
         kwargs = {self.tol_name: tol, **self.params}
@@ -55,19 +64,17 @@ class MeanSolver(BaseSolver):
             # NaN of a breakdown, recorded by the criteria
             warnings.filterwarnings("ignore", "invalid value", RuntimeWarning)
             try:
-                return mean_functions[self.mean](
-                    self.X, maxiter=maxiter, **kwargs
-                )
-            except ValueError as e:
-                if "positive definite" not in str(e):
+                return self.call_mean(maxiter, **kwargs)
+            except (ValueError, np.linalg.LinAlgError) as e:
+                if isinstance(e, ValueError) and "positive" not in str(e):
                     raise
                 return np.full(self.X.shape[1:], np.nan)  # breakdown
 
     def _valid(self, M):
         """Whether M is finite, and positive definite on SPD inputs."""
-        if not np.isfinite(M).all():
-            return False
-        return self.dataset_.kernel != "none" or np.linalg.eigvalsh(M)[0] > 0
+        if self.dataset_.kernel == "none":
+            return is_pd(M)
+        return np.isfinite(M).all()
 
     def _reference(self):
         """Number of iterations and reference mean.

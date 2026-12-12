@@ -15,16 +15,18 @@ class Objective(BaseObjective):
         eps=1e-14, patience=5, key_to_monitor="monitor"
     )
 
-    def set_data(self, X):
-        self.X = X
+    def set_data(self, X, masks=None):
+        self.X, self.masks = X, masks
         # affine-invariant criteria are undefined on PSD inputs
         self.spd = self.dataset_.kernel == "none"
 
     def get_objective(self):
-        return {"X": self.X}
+        return {"X": self.X, "masks": self.masks}
 
     def evaluate_result(self, M, M_prev, M_ref, ref_iter, mean, params):
-        crit = criteria(mean, self.X, M, M_prev, M_ref, self.spd, **params)
+        crit = criteria(
+            mean, self.X, M, M_prev, M_ref, self.spd, self.masks, **params
+        )
         # benchopt drops the runs whose monitored value is NaN ("diverged"):
         # monitor 0 after a breakdown to keep them, and stop on the plateau
         monitor = crit["dist_ref"] if np.isfinite(crit["dist_ref"]) else 0.0

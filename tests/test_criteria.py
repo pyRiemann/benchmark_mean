@@ -9,6 +9,7 @@ from benchmark_utils.criteria import (
     bw_gradient,
     criteria,
     fixed_point_residual,
+    masked_residuals,
 )
 
 
@@ -78,4 +79,23 @@ def test_psd_criteria_scale_invariant():
         if key == "abs_update":
             assert crit_c[key] == pytest.approx(c * value, rel=1e-6)
         else:
+            assert crit_c[key] == pytest.approx(value, rel=1e-6, nan_ok=True)
+
+
+def test_masked_residuals():
+    X = make_matrices(6, 4, "spd", np.random.RandomState(0))
+    M = X.mean(axis=0)
+    # masks of rank n: Karcher gradient
+    residual, grad = masked_residuals(X, [np.eye(4)] * 6, M)
+    assert residual == pytest.approx(fixed_point_residual("riemann", X, M))
+    assert grad == pytest.approx(residual)
+    eye = np.eye(4)
+    masks = [eye[:, [0, 1, 2]], eye[:, [1, 2, 3]], eye[:, [0, 2, 3]]] * 2
+    crit = criteria("maskedmean_riemann", X, M, X[0], X[1], masks=masks)
+    c = 1e-12
+    crit_c = criteria(
+        "maskedmean_riemann", c * X, c * M, c * X[0], c * X[1], masks=masks
+    )
+    for key, value in crit.items():
+        if key != "abs_update":
             assert crit_c[key] == pytest.approx(value, rel=1e-6, nan_ok=True)

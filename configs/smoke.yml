@@ -1,7 +1,9 @@
-# Smoke run, a few seconds: uv run benchopt run . --config configs/smoke.yml
+# Smoke run, a few seconds, without MOABB:
+# uv run benchopt run . --config configs/smoke.yml
 n-repetitions: 1
 max-runs: 8
 timeout: 10
 
 dataset:
   - "Simulated[n_matrices=4,n_channels=3,scale=[1e-12,1.0],cond=10.0]"
+  - "Masked[source=simulated,subject=1,n_matrices=8]"
