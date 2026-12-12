@@ -46,6 +46,33 @@ projector:
   one per matrix (covariances estimated from `n / 2` samples). With few
   matrices, their Wasserstein barycenter is itself singular.
 
+`datasets/bnci.py`: covariance matrices of the 576 epochs per subject of
+BNCI2014_001 (22 EEG electrodes, motor imagery paradigm of MOABB: 8-32 Hz,
+4 s), in the units of MOABB (eigenvalues from about 1e-2 to 1e3).
+Parameters: `subject` (1 to 9), `estimator` (`scm`, `oas`, `lwf`), `car`
+(common average reference of the epochs: SCM covariances of rank `n - 1`
+with a common kernel; the shrinkage of `oas` and `lwf` makes them SPD), and
+`n_matrices` (random subset, seeded by the repetition). MOABB is in the
+dependency group `eeg` (`uv sync --group eeg`): without it, benchopt sees
+the dataset as not installed and skips it. The data are read from
+`MNE_DATA` (`MOABB_DOWNLOAD_PROVIDER=upstream`, set by default, reads the
+local copies instead of downloading them from NEMAR), and the covariances
+are cached in `$BENCHMARK_MEAN_CACHE` (default `~/.cache/benchmark_mean`,
+outside the repository): loading a subject takes about 1 s, 3 ms once
+cached.
+
+`datasets/masked.py`: semi-synthetic masks on real covariances, mimicking
+datasets recorded with different montages. The matrices are split into
+`n_groups` pseudo-datasets; each one observes a window of `keep * n`
+consecutive electrodes of a random permutation, the windows starting every
+`n / n_groups` electrodes, so that every electrode is observed. With
+`n = 22` and 4 groups, `keep = 0.8` makes every pair of electrodes
+co-observed, `keep = 0.5` leaves 61 pairs never co-observed: the masked
+mean is then not unique, and the NaN-mean initializing `nanmean_riemann`
+has NaN entries. The full matrices and the masks are given to the
+objective. `source="simulated"` uses `make_matrices` of size 8 instead of
+BNCI2014_001, for the tests and the smoke run without MOABB.
+
 ## Criteria (objective)
 
 With `Y_i = M^{-1/2} X_i M^{-1/2}` (whitened matrices) and `M_ref` the same
@@ -122,11 +149,34 @@ the rank of the matrices. Factors of rank `n` of a singular matrix contain
 square roots of rounding errors, so the floor is again about `1e-8`: for
 `rank="full"` on PSD inputs, and for `cost_excess` (trace formula).
 
+### Masked means
+
+With masks `U_i` (`n x n_i`, semi-orthogonal), `M_i = U_i^T M U_i` and
+`L_i = log(M_i^{-1/2} U_i^T X_i U_i M_i^{-1/2})`:
+
+- `residual` is the whitened direction of `maskedmean_riemann`,
+  `|| M^{-1/2} J M^{-1/2} ||_F` with `J = mean_i U_i M_i^{1/2} L_i M_i^{1/2}
+  U_i^T` (pyRiemann stops on `|| J ||_F`, which scales with `M`);
+- `grad_riemann` is the whitened Riemannian gradient of the masked cost
+  `mean_i d_R^2(U_i^T M U_i, U_i^T X_i U_i) / 2`, that is
+  `|| M^{1/2} (mean_i U_i M_i^{-1/2} L_i M_i^{-1/2} U_i^T) M^{1/2} ||_F`;
+- `cost_excess` uses the masked cost.
+
+Both directions are equal for masks of rank `n`, not otherwise: `J` is not
+the gradient of the masked cost that the docstring says is minimized. On
+`make_matrices(6, 4)` with masks of 3 electrodes out of 4, the fixed point
+of `J` (`|| J || = 3e-15`) has a gradient of 3.8e-3 and a masked cost
+2e-4 higher (relative) than the minimizer found by a Riemannian gradient
+descent. Besides, `nu` decreases at every iteration (`x 0.95` at best), so
+the total step is bounded and the iterate can stall before the fixed point
+of `J` (8e-6 there).
+
 ### Breakdown
 
 A mean breaks down when pyRiemann raises on a matrix that is not positive
-definite, when it returns a non-finite matrix, or, on SPD inputs, a matrix
-that is not positive definite. The solver returns NaN, and the criteria
+definite (`ValueError` or `LinAlgError`), when it returns a non-finite
+matrix, or, on SPD inputs, a matrix that is not numerically positive
+definite (`lambda_min <= n eps lambda_max`). The solver returns NaN, and the criteria
 are NaN but `min_eig`. benchopt drops a run whose monitored value is NaN
 (status "diverged"), so the objective monitors `monitor`, which is 0 after
 a breakdown: the run stops after `patience` evaluations and keeps its
@@ -158,12 +208,39 @@ attribute `kernels` (only `none` by default: SPD inputs).
   `X_i` (`n - 1` for common kernels, `n // 2` for independent ones; skipped
   on SPD inputs). It runs on all kernels.
 
+- `maskedmean_riemann`, `nanmean_riemann`: run only on masked data (dataset
+  attribute `masked`), with the masks, or with NaN outside the observed
+  electrodes. Their initializations differ: the identity for
+  `maskedmean_riemann`, the entrywise NaN-mean plus `1e-6 I` for
+  `nanmean_riemann`.
+
 No solver for the arithmetic mean: it is the iterate `k = 0` of the
 Wasserstein means.
 
 `dist_ref` only measures the error if the reference is converged: for the
 sublinear Thompson inductive mean (step `1/(k+1)`), it underestimates the
 error when `k` approaches `ref_maxiter`.
+
+## First results (smoke runs, not the full grid)
+
+- `maskedmean_riemann` loses positive definiteness on masked BNCI2014_001
+  covariances (subject 1, 100 or 576 matrices, 4 groups), as on the real
+  cross-dataset EEG: minimal eigenvalue 1 (identity), then 0.39, 0.14,
+  8e-10, 6e-16 (`keep = 0.5`); 1, 0.17, 0.083, 1e-16, -2.7e-7
+  (`keep = 0.75`); 1, 0.065, 9e-9, -1.9e-15 (`keep = 0.8`, every pair
+  co-observed). The same at iteration 3 for subjects 2 and 3, with data
+  divided by their mean variance, or initialized at the mean variance times
+  the identity; with masks of rank `n` (Riemannian mean), the iterate stays
+  well-conditioned. The whitened direction grows along the iterations
+  (4.9, 3.4, 40, 1e10 for `keep = 0.5`): the step `nu J` is not controlled.
+- `nanmean_riemann` breaks down at its initialization on the same data: the
+  entrywise NaN-mean of covariances observed on different electrodes is not
+  positive definite (minimal eigenvalue -0.97 with `keep = 0.8`), and has
+  NaN entries when some pairs are never co-observed.
+- The inductive Wasserstein mean breaks down on PSD inputs with independent
+  kernels when their barycenter is singular (e.g., 4 matrices of rank 1 in
+  dimension 3, iteration 17 or 31 depending on the scale), whereas
+  `wasserstein_rank` (`rank="full"`) converges to it.
 
 ## Pointing at the branch of step 1
 
@@ -181,10 +258,6 @@ follows the branch).
 
 ## Not covered yet
 
-- `maskedmean_riemann` (and `nanmean_riemann`): on real EEG covariances
-  (76 electrodes, 1776 matrices), its iterate loses positive definiteness at
-  iteration 3 (minimal eigenvalue 2.7e-2, then 2.1e-7, then -2.5e-16): the
-  step rule (`nu` multiplied by 0.95 or 0.5 after the step, without line
-  search) does not bound the step. It needs a dataset with masks or NaN and
-  a real-data dataset.
 - Sample weights, HPD matrices, PyTorch backend.
+- The real cross-dataset EEG (76 electrodes, 1776 matrices) where the
+  breakdown of `maskedmean_riemann` was first seen.

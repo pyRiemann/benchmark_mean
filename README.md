@@ -4,8 +4,9 @@ Benchopt benchmark for mean of positive-definite matrices.
 
 It compares the convergence and the stopping criteria of the iterative means
 of [pyRiemann](https://github.com/pyRiemann/pyRiemann) (Riemann, log-det,
-Wasserstein, Thompson, power, ALE, ALM, BMP, cheap) across numbers of
-matrices, dimensions, conditionings and scale factors
+Wasserstein, Thompson, power, ALE, ALM, BMP, cheap, masked) across numbers
+of matrices, dimensions, conditionings and scale factors, on SPD and PSD
+inputs, simulated and real EEG covariances
 ([pyRiemann#429](https://github.com/pyRiemann/pyRiemann/issues/429)).
 Each mean runs with `tol=0` for a number of iterations chosen by
 [benchopt](https://benchopt.github.io), and the objective records several
@@ -22,6 +23,8 @@ environments are not needed.
 git clone https://github.com/pyRiemann/benchmark_mean
 cd benchmark_mean
 uv sync
+# for the real EEG datasets (MOABB, data of BNCI2014_001 in MNE_DATA)
+uv sync --group eeg
 ```
 
 ## Run
@@ -33,14 +36,19 @@ uv sync
 # smoke run, a few seconds
 uv run benchopt run . --config configs/smoke.yml
 
+# smoke run on real EEG (group eeg), subject 1, a few seconds once cached
+uv run benchopt run . --config configs/eeg_smoke.yml
+
 # a selection
 uv run benchopt run . -s riemann -s logdet \
     -d "Simulated[n_matrices=20,n_channels=16,scale=[1e-12,1.0]]" -r 3
 ```
 
 Without selection, `uv run benchopt run .` runs the full default grid
-(162 datasets, 12 solver configurations): use a cluster. Results are written
-in `outputs/` (parquet and HTML).
+(336 datasets, 14 solver configurations), as `configs/full.yml` does with 3
+repetitions: use a cluster. Results are written in `outputs/` (parquet and
+HTML). The covariances of real EEG are cached in `$BENCHMARK_MEAN_CACHE`
+(default `~/.cache/benchmark_mean`).
 
 ## Test
 
