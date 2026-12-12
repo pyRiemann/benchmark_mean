@@ -1,0 +1,2 @@
+benchopt
+pyriemann @ git+https://github.com/pyRiemann/pyRiemann.git
