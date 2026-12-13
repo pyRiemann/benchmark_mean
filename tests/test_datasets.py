@@ -37,3 +37,21 @@ def test_simulated_kernels():
         X = _dataset("simulated", kernel=kernel, sigma=1.0, **params)["X"]
         eigvals = np.linalg.eigvalsh(X)
         assert ((eigvals > 1e-10 * eigvals[:, -1:]).sum(axis=1) == rank).all()
+
+
+def test_gaussian_outliers():
+    from pyriemann.geometry.distance import distance_riemann
+    from pyriemann.geometry.mean import mean_riemann
+
+    X = _dataset(
+        "gaussian",
+        n_matrices=20,
+        n_channels=4,
+        class_sep=0.0,
+        class_disp=0.25,
+        outlier_fraction=0.2,
+    )["X"]
+    assert X.shape == (20, 4, 4)
+    assert (np.linalg.eigvalsh(X)[:, 0] > 0).all()
+    d = distance_riemann(X, mean_riemann(X[:16]))
+    assert d[16:].min() > d[:16].max()
