@@ -249,9 +249,27 @@ the \#534 report. #todo[Link the \#534 report and its conclusion.]
 On pyRiemann master, `maskedmean_riemann` breaks down (non-finite or
 non-positive-definite iterate) in every run of the Masked dataset, its
 criteria staying between 0.2 and 9, and `nanmean_riemann` gives no
-measurable run. #todo[Rerun with the corrected descent of
-`bugfix/maskedmean-riemann-gradient` (job 1057584): table and
-recommendation.]
+measurable run. The direction master follows,
+$M_i^(1/2) L_i M_i^(1/2)$ lifted by the masks, does not vanish at the
+minimiser of the masked cost: its whitened norm stays near 4 in the runs
+below. The corrected descent of `bugfix/maskedmean-riemann-gradient` (job
+1057584) uses the Riemannian gradient of the masked cost, with
+backtracking, and neither mean breaks down any more.
+
+- *keep = 0.8.* Every electrode pair is observed together in at least one
+  group. The descent converges linearly: the median $d_R$ to the
+  reference is $10^(-4)$ ($n = 100$) and $2.5 dot 10^(-5)$ ($n = 576$)
+  after 94 iterations, and reaches the rounding floor ($10^(-12)$) by
+  316 iterations. The default `maxiter=100` is therefore short for
+  $"tol" = 10^(-8)$.
+- *keep = 0.5.* 61 of the 231 electrode pairs are never observed
+  together, and the convergence is much slower (rate about $0.998$ per
+  iteration on $n = 100$), the mean being ill-conditioned (smallest
+  eigenvalue about $10^(-4)$). After 3597 iterations the gradient norm is
+  still $8 dot 10^(-7)$ ($n = 100$), and the reference of 500
+  iterations is $0.1$ away from the iterates: it is not converged.
+  #todo[Rerun with a reference of 20000 iterations (commit `38e8df8`):
+  calibration and recommendation.]
 
 = Coverage <coverage>
 
