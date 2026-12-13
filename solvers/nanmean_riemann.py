@@ -9,6 +9,8 @@ class Solver(MeanSolver):
 
     name = "nanmean_riemann"
     masked = True
+    # 500 iterations leave the mean of keep=0.5 at d_R ~ 0.1 of its limit
+    ref_maxiter = 20000
     test_config = {"dataset": {"name": "Masked"}}
 
     def set_objective(self, X, masks):
