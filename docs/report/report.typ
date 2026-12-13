@@ -250,7 +250,7 @@ On pyRiemann master, `maskedmean_riemann` breaks down (non-finite or
 non-positive-definite iterate) in every run of the Masked dataset, its
 criteria staying between 0.2 and 9, and `nanmean_riemann` gives no
 measurable run. #todo[Rerun with the corrected descent of
-`bugfix/maskedmean-riemann-gradient` (job 1057570): table and
+`bugfix/maskedmean-riemann-gradient` (job 1057584): table and
 recommendation.]
 
 = Coverage <coverage>
