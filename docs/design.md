@@ -73,6 +73,52 @@ has NaN entries. The full matrices and the masks are given to the
 objective. `source="simulated"` uses `make_matrices` of size 8 instead of
 BNCI2014_001, for the tests and the smoke run without MOABB.
 
+Beyond EEG, to vary the dispersion, the conditioning and the scale of the
+data (all SPD, `kernel = "none"`; `n_matrices` in {20, 100, 200}, a random
+subset seeded by the repetition; helpers in `benchmark_utils/real.py`):
+
+- `datasets/gaussian.py` (RiemannianGaussian): `make_gaussian_blobs` of
+  pyRiemann, two Riemannian Gaussian clouds of dispersion `class_disp`
+  (0.25, 1) whose centers are `class_sep` apart (0: one cloud; 2; 4), in
+  dimension 4 or 8 (the slice sampling of the eigenvalues is slow beyond);
+  a fraction `outlier_fraction` (0, 0.05, 0.2) of the matrices is
+  replaced by `make_outliers` around the first center (`outlier_coeff =
+  10`).
+- `datasets/tep.py`: Tennessee Eastman process, simulations of Rieth et
+  al. (2017, Harvard Dataverse doi:10.7910/DVN/6C3JR1), 52 variables in
+  their own units; SCM of 420 training runs of 500 samples, fault-free
+  (`faults="none"`) or runs 1 to 20 of the fault-free process and of each
+  of the 20 faults (`"all"`). The data are on Margaret (`$TEP_DIR`);
+  elsewhere the dataset is not installed and skipped.
+- `datasets/breizhcrops.py`: the 122,601 covariances (13 x 13, OAS of
+  Sentinel-2 bands) of BreizhCrops distributed with the code of de Surrel
+  et al. (ICML 2025), downloaded from a pinned commit of their repository
+  (it has no licence file), cast to float64.
+- `datasets/salinas.py`: Salinas hyperspectral image (204 bands), PCA to
+  `n_components` (5, 16), SCM of the 81 pixels of 1344 non-overlapping
+  9 x 9 windows.
+- `datasets/natops.py`: UEA NATOPS (motion capture, 24 dimensions), one
+  covariance per series of 51 samples (360 series, train and test),
+  `estimator` `scm` or `oas`.
+
+Downloads use the standard library, into `$BENCHMARK_MEAN_CACHE/downloads`;
+Margaret compute nodes may lack internet, so the caches are built on the
+login node first. Descriptors of the cached sets (200 matrices for the
+dispersion, median distance to their Riemannian mean):
+
+| set | n | K | median condition number | trace | median d_R to the mean |
+|---|---|---|---|---|---|
+| TEP, none | 52 | 420 | 2.2e10 | 2.3e3 to 3.9e3 | 3.1 |
+| TEP, all | 52 | 420 | 2.9e10 | 2.5e3 to 1.6e5 | 7.1 |
+| BreizhCrops | 13 | 122,601 | 2.3e2 | 0.19 to 1.0 | 0.83 |
+| Salinas, 5 | 5 | 1344 | 1.5e3 | 9.8e3 to 1.4e8 | 5.2 |
+| Salinas, 16 | 16 | 1344 | 2.8e4 | 1.8e4 to 1.4e8 | 6.8 |
+| NATOPS, scm | 24 | 360 | 9.4e5 | 2.1 to 15 | 14.7 |
+| NATOPS, oas | 24 | 360 | 4.4e2 | 2.1 to 15 | 5.9 |
+
+`mean_riemann` with its defaults does not converge on TEP (all) and
+NATOPS (scm).
+
 ## Criteria (objective)
 
 With `Y_i = M^{-1/2} X_i M^{-1/2}` (whitened matrices) and `M_ref` the same

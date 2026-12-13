@@ -1,0 +1,12 @@
+# Reduced grid of the non-EEG datasets: uv run benchopt run . --config configs/more_datasets.yml
+# TEP needs $TEP_DIR (Margaret); build the caches on a node with internet first.
+n-repetitions: 3
+max-runs: 30
+timeout: 20m
+
+dataset:
+  - RiemannianGaussian
+  - TEP
+  - BreizhCrops
+  - Salinas
+  - NATOPS
