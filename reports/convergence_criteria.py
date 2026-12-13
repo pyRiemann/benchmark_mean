@@ -11,7 +11,7 @@ error or of the reference) are counted as unmeasurable at that tolerance.
 
 RESULTS are parquet files of benchopt or folders of them. Writes
 ``outputs/report/stops.csv`` (one row per run, criterion and tolerance),
-``docs/report/data/summary.csv`` and ``docs/report/calibration_<group>.png``.
+``docs/report/data/summary.csv``, ``headline.csv`` and ``docs/report/calibration_<group>.png``.
 """
 
 import argparse
@@ -168,6 +168,41 @@ def summarize(st):
     return pd.concat([pooled, by_family]).sort_index()
 
 
+def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
+    """Wide table of the report, pooled over datasets, SPD inputs: for each
+    mean and criterion of its group (plus ``abs_update``), the share of runs
+    that never stop, that stop early, and the 95th percentile of
+    error / tol, at each tolerance. Cells are strings, "-" when no run is
+    measurable."""
+    s = summary.reset_index()
+    s = s[(s["family"] == "all") & ~s["psd"]].set_index(
+        ["mean", "crit", "tol"]
+    )
+    rows = []
+    for group, (means, crits) in GROUPS.items():
+        for mean in means:
+            for crit in dict.fromkeys((*crits, "abs_update")):
+                if (mean, crit, tols[0]) not in s.index:
+                    continue
+                row = {"group": group, "mean": mean, "crit": crit}
+                for tol in tols:
+                    r = s.loc[(mean, crit, tol)]
+                    ok = r["runs"] > r["unmeasurable"]
+                    row[f"never {tol:.0e}"] = (
+                        f"{r['never_pct']:.0f}" if ok else "-"
+                    )
+                    row[f"early {tol:.0e}"] = (
+                        f"{r['early_pct']:.0f}" if ok else "-"
+                    )
+                    row[f"p95 {tol:.0e}"] = (
+                        f"{r['err_over_tol_95']:.1g}"
+                        if ok and np.isfinite(r["err_over_tol_95"])
+                        else "-"
+                    )
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def calibration(df, group, out):
     means, crits = GROUPS[group]
     means = [m for m in means if m in set(df["mean"])]
@@ -238,7 +273,9 @@ def main():
     st.to_csv("outputs/report/stops.csv", index=False)
     out = Path("docs/report")
     (out / "data").mkdir(parents=True, exist_ok=True)
-    summarize(st).to_csv(out / "data" / "summary.csv", float_format="%.3g")
+    summary = summarize(st)
+    summary.to_csv(out / "data" / "summary.csv", float_format="%.3g")
+    headline(summary).to_csv(out / "data" / "headline.csv", index=False)
     for group in GROUPS:
         calibration(df, group, out)
 
