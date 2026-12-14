@@ -13,6 +13,11 @@ Each mean runs with `tol=0` for a number of iterations chosen by
 candidate criteria and the distance to a reference mean along the
 iterations. See [docs/design.md](docs/design.md).
 
+[docs/convergence-all-iterates.md](docs/convergence-all-iterates.md)
+compares stopping criteria on all iterates of `mean_alm`, `mean_bmp` and
+`mean_cheap` ([pyRiemann#534](https://github.com/pyRiemann/pyRiemann/pull/534)),
+outside benchopt: `uv run python -m reports.convergence_all_iterates`.
+
 ## Install
 
 Dependencies are managed by [uv](https://docs.astral.sh/uv/)
