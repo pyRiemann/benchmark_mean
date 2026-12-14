@@ -61,10 +61,8 @@
 ]
 
 #block(fill: rgb("#fff3e0"), inset: 8pt, radius: 3pt, width: 100%)[
-  *Draft.* Built on the Simulated grid and on the masked means of pyRiemann
-  master only; BNCI2014_001, the non-EEG datasets and the masked means with
-  the corrected descent are still running. Red bracketed notes mark what is
-  left.
+  *Draft for review.* All datasets are in (7 families, up to 873 SPD runs
+  per mean). Red bracketed notes mark what is left.
 ]
 
 = Summary <summary>
@@ -76,9 +74,6 @@ stopped it at the right time: with a true error close to `tol`, without
 running much longer than needed. The recommendation for each mean is in the
 table below; the rest of the report gives the evidence.
 
-#todo[Provisional, from the Simulated grid: to confirm on BNCI2014_001 and
-the non-EEG datasets, then fill maxiter.]
-
 #table(
   columns: (auto, 1fr, 1fr, auto, auto),
   stroke: none,
@@ -87,18 +82,22 @@ the non-EEG datasets, then fill maxiter.]
   table.header([*mean*], [*pyRiemann today*], [*recommended criterion*], [*tol*], [*maxiter*]),
   table.hline(stroke: 0.5pt),
   [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
-  [`logdet`], [absolute update, $10^(-4)$], [relative update], [$10^(-8)$], todo[?],
+  [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M_k, M_(k-1))$], [$10^(-8)$], [250],
   [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
-  [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [relative update; factor iteration], [$10^(-8)$], todo[?],
-  [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], todo[?],
-  [`thompson`], [absolute update, $10^(-6)$], [none found], [--], todo[?],
-  [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [relative update], [$10^(-8)$], [50],
-  [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], todo[?],
+  [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
+  [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
+  [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
+  [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
+  [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], [keep],
   [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
   table.hline(),
 )
 
-Three facts carry most of the table:
+`maxiter` is the largest number of iterations a recommended rule needed,
+over all datasets, rounded up; the stops are located on a grid of ratio
+1.5, so it is an upper bound.
+
+Four facts carry most of the table:
 
 - *Absolute criteria fail.* A criterion with a unit, such as
   $norm(M_k - M_(k-1))_F$, depends on the scale of the data. At
@@ -106,10 +105,20 @@ Three facts carry most of the table:
   iteration in every run, far too early; on matrices scaled by $10^6$ it
   never stops in a third of the runs; only at scale 1 does it behave
   (`abs_update` rows below). Every recommended criterion is unit-free.
-- *Unit-free criteria are calibrated to within a factor of a few.* At the
-  stop, the true error is below about $2 dot "tol"$ for 95 % of the runs of
-  the relative update and of the fixed-point residuals, for every
-  converging mean.
+- *The step length is calibrated for every SPD mean.* The
+  affine-invariant step $d_R (M_k, M_(k-1))$ never stops early at
+  $"tol" >= 10^(-8)$, for any SPD mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95 % of the errors at
+  the stop are below $0.8 dot "tol"$ (log-det, the worst case; at most
+  $4 dot "tol"$). The relative update $norm(M_k - M_(k-1))_F \/
+  norm(M_(k-1))_F$, as cheap, stops early on ill-conditioned data (log-det
+  4.5 % and Wasserstein 9.6 % of the runs at $10^(-8)$, every masked run):
+  the Frobenius norm hides the small eigenvalues. The error being itself
+  measured in $d_R$, part of this agreement is by construction.
+- *Some defaults are short.* The default `maxiter` (50; 100 for the
+  masked means) stops log-det before
+  $10^(-8)$ on NATOPS and Salinas (up to 211 iterations), ALE on NATOPS
+  (63), the fixed-rank Wasserstein mean on PSD inputs (474), the masked
+  means everywhere.
 - *Below $10^(-8)$, rounding decides.* The true error of a mean cannot go
   below about $epsilon dot "cond"$ ($epsilon approx 2 dot 10^(-16)$): a
   tolerance under this floor is never reached, whatever the criterion.
@@ -174,13 +183,20 @@ or more never stop or stop early, or the 95th percentile of error / tol is
 
 #crit-table("riemann")
 
-The fixed-point residual of each mean is calibrated: the Riemannian mean's
-gradient (`residual`, what `mean_riemann` uses) keeps the error below
-$0.6 dot "tol"$ for 95 % of the runs, the residual of the power mean (what
-`mean_power` uses, up to $sqrt(n)$) below $2 dot "tol"$. The relative update
-is as good for the three means and costs nothing extra. `mean_logdet` stops
-today on the absolute update with $"tol" = 10^(-4)$: it stops early or
-never in about half the runs.
+The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
+the error below $0.5 dot "tol"$ for 95 % of the runs at $10^(-8)$ (at most
+$1.2 dot "tol"$), after at most 28 iterations; the residual of the power
+mean (what `mean_power` uses, up to $sqrt(n)$) below $1.3 dot "tol"$ (at
+most $1.9 dot "tol"$). Both are kept. The step length is safe for the two
+means too, but stops later (up to 211 iterations for the Riemannian mean on
+NATOPS).
+
+`mean_logdet` stops today on the absolute update with $"tol" = 10^(-4)$:
+it stops early or never in about half the runs. Its relative update stops
+early in 4.5 % of the runs at $10^(-8)$ (up to $136 dot "tol"$; 6 % of the
+runs on BNCI, 28 % on NATOPS, 17 % on Salinas); its step length never does (95 % below $0.8 dot "tol"$, at
+most $4 dot "tol"$). The log-det mean converges slowly on ill-conditioned
+data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
 
 #figure(image("calibration_riemann.png", width: 100%),
   caption: [Criterion against true error at every iteration, one point per
@@ -193,10 +209,11 @@ never in about half the runs.
 
 `mean_wasserstein` stops on $norm(J)_F$, $J$ the Wasserstein gradient,
 which scales with $M$. Its relative version (`grad_bw`) under-estimates
-the affine-invariant error by a factor 10 to 50 and stops early in 25 to
-50 % of the runs: the Bures-Wasserstein metric weighs the small eigenvalues
-less than the affine-invariant one. The relative update stays within
-$2 dot "tol"$.
+the affine-invariant error and stops early in 20 to 30 % of the runs: the
+Bures-Wasserstein metric weighs the small eigenvalues less than the
+affine-invariant one. The relative update stops early in 9.6 % of the runs
+at $10^(-8)$; the whitened gradient (`residual`) and the step length never
+do (95 % below $1.7 dot "tol"$ and $0.1 dot "tol"$).
 
 *Rounding floor of the log/exp iteration.* Without the `rank` parameter,
 `mean_wasserstein` iterates with `log_map_wasserstein` and
@@ -206,18 +223,22 @@ number $10^6$ the iterates jitter at a relative BW error of
 $2 dot 10^(-10) approx epsilon dot "cond"$ ($d_R approx 3 dot 10^(-5)$),
 while the factor iteration of `mean_wasserstein(rank=n)` reaches
 $4 dot 10^(-16)$ in 9 iterations, at about half the cost per iteration on this configuration
-(`reports/wasserstein_floor.py`). Half of the SPD runs of the log/exp
-iteration are unmeasurable for this reason. #todo[Proposal for pyRiemann:
-use the factor iteration for SPD inputs too.]
+(`reports/wasserstein_floor.py`). Half of the Simulated SPD runs of the
+log/exp iteration are unmeasurable for this reason, and 133 of 873 over
+all datasets at $10^(-8)$, against 18 for the factor iteration. On the Tennessee Eastman covariances
+(condition number $2 dot 10^(10)$) the log/exp iteration stalls at
+$d_R approx 2.7$ from its reference, the factor iteration reaches
+$6 dot 10^(-9)$. *Proposal for pyRiemann:* use the factor iteration for
+SPD inputs too.
 
 *PSD inputs.* On rank-deficient inputs, only the fixed-rank mean with the
 rank of the data converges reliably; there, the relative BW gradient is
-calibrated (95 % of the errors below $2.3 dot "tol"$ at $10^(-8)$, 15
-unmeasurable runs out of 324 at $10^(-6)$). #todo[maxiter: up to 474
-iterations at $10^(-8)$ on PSD inputs, against 50 by default.]
+calibrated (95 % of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
+$7.9 dot "tol"$; 0.8 % early at $10^(-6)$), but needs up to 474
+iterations on the Simulated grid, against 50 by default.
 
 #figure(image("calibration_wasserstein.png", width: 100%),
-  caption: [As above, Wasserstein means.])
+  caption: [As above, Wasserstein means. SPD and PSD runs are drawn together.])
 
 == Thompson and ALE means <thompson>
 
@@ -227,12 +248,16 @@ The inductive Thompson mean converges sublinearly: after 500 iterations,
 the reference is not converged below about $10^(-4)$, so the runs are
 unmeasurable at smaller tolerances. At $10^(-4)$, every criterion stops
 early: the update shrinks faster than the error. No criterion can be
-recommended; #todo[options: a fixed number of sweeps, or a criterion
-on the change over a window of iterations.]
+recommended from these runs; `maxiter` is the only control that does what
+it says. #todo[A criterion on the change over a window of iterations is
+left to test.]
 
-The ALE mean is calibrated with the relative update (95 % below
-$1.3 dot "tol"$) and the step length. #todo[Its own criterion
-$d_R (I, "diag" delta)$ is not recorded by the benchmark.]
+The ALE mean is calibrated with the step length (95 % of the errors
+below $0.04 dot "tol"$ at $10^(-8)$) and with the relative update (below
+$0.6 dot "tol"$, at most $6.5 dot "tol"$ at $10^(-6)$). The step length
+is recommended, for uniformity with the other means; it needs up to 63
+iterations (NATOPS). Its own criterion $d_R (I, "diag" delta)$ is not
+recorded by the benchmark.
 
 == ALM, BMP and cheap means <alm>
 
@@ -242,7 +267,10 @@ These means iterate on $K$ matrices at once. The relative update of the
 mean of the iterates is calibrated, and over-estimates the error by orders
 of magnitude for BMP and cheap, which converge superlinearly; the
 criterion pyRiemann uses today, on the first iterate only, is analysed in
-the \#534 report. #todo[Link the \#534 report and its conclusion.]
+the \#534 report: the criterion on the mean halves the iterations of ALM,
+and the one on the first iterate fails for BMP when the first weight is
+zero. ALM and BMP are run on the Simulated grid only (too slow for the
+other datasets). #todo[Link the \#534 report once published.]
 
 == Masked and NaN Riemannian means <masked>
 
@@ -291,20 +319,58 @@ update $Delta_k$, is a candidate, not benchmarked here.
 
 = Coverage <coverage>
 
-#todo[Table of the datasets (size, number of matrices, conditioning,
-dispersion), and the dispersion and conditioning of each dataset over the
-Simulated grid.]
+Every dataset is run with 3 repetitions per configuration (a new draw or
+subset of matrices each time). Condition numbers are medians over the
+matrices.
+
+#table(
+  columns: (auto, auto, auto, 1fr, auto),
+  stroke: none,
+  inset: (x: 4pt, y: 3pt),
+  table.hline(),
+  table.header([*family*], [*$n$*], [*matrices*], [*grid and conditioning*], [*configs*]),
+  table.hline(stroke: 0.5pt),
+  [Simulated], [4, 16, 64], [4, 20, 100], [scale $10^(-12)$, 1, $10^6$; condition $10^2$, $10^6$; SPD or PSD inputs (common or independent kernels)], [162],
+  [BNCI2014_001], [22], [20, 100, 576], [EEG motor imagery, 9 subjects; SCM, OAS, Ledoit-Wolf; with or without common average reference (PSD); eigenvalues $10^(-2)$ to $10^3$], [162],
+  [RiemannianGaussian], [4, 8], [20, 100, 200], [two Riemannian Gaussian clouds, dispersion 0.25 or 1, 0 to 4 apart, 0, 5 or 20 % outliers], [81],
+  [TEP], [52], [20, 100, 200], [Tennessee Eastman process, fault-free or with faults; condition $2 dot 10^(10)$], [6],
+  [BreizhCrops], [13], [20, 100, 200], [Sentinel-2 bands (de Surrel et al.); condition $2 dot 10^2$], [3],
+  [Salinas], [5, 16], [20, 100, 200], [hyperspectral image after PCA; condition $10^3$ to $3 dot 10^4$], [6],
+  [NATOPS], [24], [20, 100, 200], [motion capture, SCM or OAS; condition $10^6$ or $4 dot 10^2$], [6],
+  [Masked], [22], [100, 576], [BNCI2014_001 subject 1, 4 groups of 50 % or 80 % of the electrodes], [4],
+  table.hline(),
+)
+
+The 27 RiemannianGaussian configurations of dimension 8 and dispersion
+0.25 are missing: `make_gaussian_blobs` of pyRiemann loops forever there.
+Its slice sampler starts from $x_0 tilde cal(N)(0, I)$ whatever the
+dispersion, and evaluates the density of the log-eigenvalues with
+`np.exp`; with $sigma = 0.25 \/ sqrt(8)$ the density underflows to 0 at
+$x_0$ in about one draw of five (19 %), each task draws its data several
+times, and the shrinkage loop never accepts a point. The same sampler
+restarts every sample from $x_0$, so its draws are not a Markov chain: in
+dimension 2, their mean is 0.5 to 0.7 away from that of the exact
+rejection sampler. The RiemannianGaussian clouds are therefore SPD clouds
+of controlled spread rather than exact Riemannian Gaussian samples. TEP is measurable only at tolerances of $10^(-4)$ and above for
+most means, its rounding floor being $epsilon dot "cond" approx 4 dot
+10^(-6)$.
 
 = Limits <limits>
 
 - *Reference.* The true error is measured against the same mean run for
-  500 iterations. A mean that has not converged after 500 iterations
-  (Thompson) cannot be judged below its reference error.
+  500 iterations (20000 for the masked means). A mean that has not
+  converged by then (Thompson) cannot be judged below its reference error.
 - *One metric.* The error is affine-invariant on SPD inputs for every mean,
   including the Wasserstein ones, whose natural metric weighs small
   eigenvalues less.
 - *Sampling.* Stops are located on the geometric grid of $k$ (ratio 1.5):
   the extra iterations are known within a factor 1.5.
 - *Versions.* pyRiemann master at commit `49fad2b`; masked means rerun from
-  `bugfix/maskedmean-riemann-gradient` at `0dcfa45`. #todo[Environment,
-  compute time and GA4HPC footprint of the runs.]
+  `bugfix/maskedmean-riemann-gradient` at `0dcfa45`; benchopt runs of one
+  dataset configuration per SLURM task, merged with `benchopt merge`.
+- *Compute.* 3704 CPU hours charged on the Margaret cluster (normal
+  partition), 29.0 kWh and 970 gCO2e as estimated by GA4HPC (8.6 W per
+  core, PUE 1.56, 33.44 gCO2e/kWh; Lannelongue, Grealey and Inouye,
+  _Advanced Science_ 8(12), 2100707, 2021). About 6.8 kWh of it went to
+  the 27 tasks that hung in `make_gaussian_blobs` before they were
+  cancelled. The analysis, run on a laptop, is not counted.
