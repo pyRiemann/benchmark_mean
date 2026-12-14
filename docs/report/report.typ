@@ -94,7 +94,7 @@ the non-EEG datasets, then fill maxiter.]
   [`thompson`], [absolute update, $10^(-6)$], [none found], [--], todo[?],
   [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [relative update], [$10^(-8)$], [50],
   [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], todo[?],
-  [masked, NaN], [gradient norm, $10^(-8)$], todo[after the rerun], [], [],
+  [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
   table.hline(),
 )
 
@@ -256,20 +256,38 @@ below. The corrected descent of `bugfix/maskedmean-riemann-gradient` (job
 1057584) uses the Riemannian gradient of the masked cost, with
 backtracking, and neither mean breaks down any more.
 
+The figures below are from job 1057815, whose reference is the mean
+after 20000 iterations (rounding floor $10^(-11)$).
+
 - *keep = 0.8.* Every electrode pair is observed together in at least one
   group. The descent converges linearly: the median $d_R$ to the
   reference is $10^(-4)$ ($n = 100$) and $2.5 dot 10^(-5)$ ($n = 576$)
-  after 94 iterations, and reaches the rounding floor ($10^(-12)$) by
-  316 iterations. The default `maxiter=100` is therefore short for
-  $"tol" = 10^(-8)$.
+  after 94 iterations, and reaches the rounding floor by 316 iterations.
+  The gradient norm (equal to the affine-invariant update for this
+  descent) stops at $"tol" = 10^(-8)$ with a median error of $0.36 dot
+  "tol"$ (95th percentile $7 dot "tol"$), after up to 474 iterations: the
+  default `maxiter=100` is short.
 - *keep = 0.5.* 61 of the 231 electrode pairs are never observed
-  together, and the convergence is much slower (rate about $0.998$ per
-  iteration on $n = 100$), the mean being ill-conditioned (smallest
-  eigenvalue about $10^(-4)$). After 3597 iterations the gradient norm is
-  still $8 dot 10^(-7)$ ($n = 100$), and the reference of 500
-  iterations is $0.1$ away from the iterates: it is not converged.
-  #todo[Rerun with a reference of 20000 iterations (commit `38e8df8`):
-  calibration and recommendation.]
+  together. The convergence is still linear, but slow: rate about
+  $0.998$ ($n = 100$) and $0.9965$ ($n = 576$) per iteration, the mean
+  being ill-conditioned (smallest eigenvalue about $10^(-4)$). The error
+  is then about $1 \/ (1 - rho)$ times the gradient norm (600 and 285
+  times), and every criterion stops early: 95th percentile of the error
+  between $126 dot "tol"$ and $480 dot "tol"$. Reaching an error of
+  $10^(-8)$ takes about 8000 iterations on $n = 100$. With the default
+  `maxiter=100`, the mean is still at $d_R approx 0.6$ ($n = 100$) and
+  $0.2$ ($n = 576$) from its limit.
+- The relative update stops $10^3$ to $10^5$ times too early: the update
+  concentrates on the small eigenvalues, invisible in the Frobenius norm.
+  The direction of master does not vanish at the minimiser and cannot
+  serve as a criterion.
+
+*Recommendation.* Keep the gradient norm with $"tol" = 10^(-8)$ and raise
+`maxiter` to at least 500. When the masks leave pairs of electrodes never
+observed together, the gradient norm underestimates the error by
+$1 \/ (1 - rho)$: a stop on $Delta_k hat(rho) \/ (1 - hat(rho)) <= "tol"$,
+with $hat(rho) = Delta_k \/ Delta_(k-1)$ the observed contraction of the
+update $Delta_k$, is a candidate, not benchmarked here.
 
 = Coverage <coverage>
 
