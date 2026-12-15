@@ -17,8 +17,8 @@
     Every iterative mean of pyRiemann stops when a criterion falls below a
     tolerance `tol`, or after `maxiter` iterations. We benchmark six stopping
     criteria on the trajectories of eleven iterative means, on simulated
-    matrices and on six real datasets (EEG, industrial process, satellite
-    and hyperspectral images, motion capture), with up to 873 runs per mean.
+    matrices and on six application datasets (EEG, a simulated industrial
+    process, satellite time series, a hyperspectral image, motion capture), with up to 873 runs per mean.
     Criteria with a unit fail when the data are rescaled. The affine-invariant
     step length $d_R (M_k, M_(k-1))$ is calibrated for every SPD mean but
     Thompson's, while the relative update in Frobenius norm stops early on
@@ -47,9 +47,13 @@
   let fmt(v) = v.replace(regex("e\+0*"), "e").replace(regex("e-0*"), "e-")
   let cells = ()
   let prev = none
+  let j = 0
   for r in rows {
-    cells.push(if r.at(1) == prev { [] } else { raw(r.at(1)) })
+    // a mean's name on its first row, its parameters on the next ones
+    j = if r.at(1) == prev { j + 1 } else { 0 }
     prev = r.at(1)
+    let parts = r.at(1).split(" ")
+    cells.push(if j < parts.len() { raw(parts.at(j)) } else { [] })
     cells.push(raw(r.at(2)))
     for (i, v) in r.slice(3).enumerate() {
       let x = num(v)
@@ -79,7 +83,7 @@
 }
 
 #block(fill: rgb("#fff3e0"), inset: 8pt, radius: 3pt, width: 100%)[
-  *Draft for review.* All datasets are in (7 families, up to 873 SPD runs
+  *Draft for review.* All datasets are in (8 families, up to 873 SPD runs
   per mean). Red bracketed notes mark what is left.
 ]
 
@@ -113,7 +117,9 @@ iterations recommended for each mean are in @conclusion.
     [masked, NaN], [change], [gradient norm of the corrected descent, `maxiter` $>= 500$],
     table.hline(),
   ),
-  caption: [Keep or change the stopping rule of each mean.],
+  caption: [Keep or change the stopping criterion of each mean. The
+    recommended tolerance is $10^(-8)$ for every mean but Thompson's
+    (@tab-reco).],
 ) <tab-verdict>
 
 Five facts support these verdicts:
@@ -128,18 +134,18 @@ Five facts support these verdicts:
   the conditioning of the data either (@tab-criteria).
 - *The affine-invariant step is calibrated.* The step length
   $d_R (M_k, M_(k-1))$ never stops early at $"tol" >= 10^(-8)$, for any SPD
-  mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95 % of the
+  mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95~% of the
   errors at the stop are below $0.8 dot "tol"$ (log-det, the worst case; at
   most $4 dot "tol"$). The error being itself measured in $d_R$, part of
   this agreement is by construction.
 - *Relative updates stop early on ill-conditioned data.* The relative
-  update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap to compute,
-  stops early in 4.5 % of the log-det runs and 9.6 % of the Wasserstein
+  update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap to compute as the absolute update,
+  stops early in 4.5~% of the log-det runs and 9.6~% of the Wasserstein
   runs at $10^(-8)$, and in every masked run. The Frobenius norm is
   dominated by the largest eigenvalues and hides the changes of the small
   ones, which the affine-invariant step weighs equally.
-- *Some defaults are short.* The default `maxiter` (50; 100 for the
-  masked means) stops log-det before $10^(-8)$ on NATOPS and Salinas (up
+- *Some defaults are short.* The default `maxiter` (50 for most means,
+  100 for the power, ALM and masked means) stops log-det before $10^(-8)$ on NATOPS and Salinas (up
   to 211 iterations), ALE on NATOPS (63), the fixed-rank Wasserstein mean
   on PSD inputs (474), the masked means everywhere.
 - *Tolerance floor at $10^(-8)$.* The floor follows from rounding, not only
@@ -157,7 +163,7 @@ Five facts support these verdicts:
   nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
   condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
   floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
-  mean reaches $5 dot 10^(-7)$, a tenth of $epsilon dot "cond"$, while
+  mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
   slower iterations stall above it (@wasserstein, @datasets). With
   condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
   that stays above the floor with the margin of $"tol" \/ 10$ the protocol
@@ -175,7 +181,8 @@ equivariant, its iterates transform in the same way, and a criterion
 invariant under congruence then takes the same values whatever the scale
 and the conditioning of the data. We checked the equivariances numerically
 on random $4 times 4$ matrices: the deviations are below $10^(-13)$ in
-$d_R$ where @tab-means lists an equivariance, and between $10^(-2)$ and
+$d_R$ where @tab-means lists an equivariance (ALE aside, its joint
+diagonaliser being approximate), and between $10^(-2)$ and
 $10^(-1)$ where it does not.
 
 #figure(
@@ -205,7 +212,7 @@ $10^(-1)$ where it does not.
       [scaling, congruence], [abs. update, $10^(-6)$, 50],
     [`ale`], [$B^(-1) exp(sum_i w_i log(B X_i B^T)) B^(-T)$, $B$ an
       approximate joint diagonaliser of the $X_i$],
-      [scaling; congruence and inversion up to $10^(-6)$], [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
+      [scaling; congruence and inversion approximately ($10^(-6)$ to $10^(-4)$)], [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
     [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias, and
       of Bini, Meini and Poloni, iterating on $K$ matrices],
       [scaling, congruence, inversion], [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
@@ -218,16 +225,17 @@ $10^(-1)$ where it does not.
   )),
   caption: [Iterative means of pyRiemann. Scaling: $X_i |-> c X_i$;
     congruence: $X_i |-> A X_i A^T$, $A$ invertible (orthogonal: $A$
-    orthogonal); inversion: $X_i |-> X_i^(-1)$. Rule today: criterion,
-    default `tol` and `maxiter`. --: not established here (the cheap mean
+    orthogonal); inversion: $X_i |-> X_i^(-1)$. Rule today: criterion
+    ($J$ the gradient of the mean's cost), default `tol` and `maxiter`. --: not established here (the cheap mean
     did not converge to $10^(-12)$ on the test matrices, the masked mean of
     master breaks down).],
 ) <tab-means>
 
 = Stopping strategies <strategies>
 
-Every iterative mean of pyRiemann follows Algorithm 1; the means differ
-by their step $T$ and their criterion $c$.
+Every iterative mean of pyRiemann follows @algo-mean; the means differ
+by their step $T$ and their criterion $c$ (ALM, BMP and cheap update $K$
+matrices at each step, @alm).
 
 #figure(
   kind: "algorithm",
@@ -244,7 +252,8 @@ by their step $T$ and their criterion $c$.
 ) <algo-mean>
 
 With $M_k$ the iterate, $Y_i = M_k^(-1/2) X_i M_k^(-1/2)$ the whitened
-matrices and $M_"ref"$ the same mean run for 500 iterations, the benchmark
+matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
+means), the benchmark
 records, at every iteration:
 
 #figure(
@@ -276,7 +285,7 @@ records, at every iteration:
 The update criteria (`abs_update`, `rel_update`, `dist_update`) apply to
 every mean. The residuals and gradients vanish only at the mean they belong
 to, and exist only for the means defined by an equation: Thompson, ALM, BMP,
-cheap and ALE have none. `cost_excess` needs $M_"ref"$, it is a diagnostic,
+cheap and ALE have none. `cost_excess` needs $M_"ref"$: it is a diagnostic,
 not a usable rule.
 
 = How the criteria are judged <protocol>
@@ -299,7 +308,7 @@ not a usable rule.
   affine-invariant mean should not notice, a good criterion should not
   either.
 
-Algorithm 2 replays a rule offline, from the recorded trajectories.
+@algo-eval replays a rule offline, from the recorded trajectories.
 
 #figure(
   kind: "algorithm",
@@ -316,7 +325,7 @@ Algorithm 2 replays a rule offline, from the recorded trajectories.
   ],
 ) <algo-eval>
 
-The tables pool every dataset (SPD inputs). Bold red cells: 10 % of the runs
+The tables pool every dataset (SPD inputs). Bold red cells: 10~% of the runs
 or more never stop or stop early, or the 95th percentile of error / tol is
 10 or more.
 
@@ -326,7 +335,7 @@ A criterion is judged on data that differ in what matters for convergence:
 scale, dimension, number of matrices, conditioning, rank and missing
 channels (@tab-datasets). The simulated grids control scale and
 conditioning, so that the unit-free and affine-invariant criteria can be
-told apart from the others; the real datasets bring the spectra met in
+told apart from the others; the application datasets bring the spectra met in
 practice, from satellite covariances of condition number $2 dot 10^2$ to
 process covariances in heterogeneous units ($2 dot 10^10$), beyond the EEG
 of brain-computer interfaces, the main use of pyRiemann.
@@ -351,7 +360,7 @@ of brain-computer interfaces, the main use of pyRiemann.
       with or without common average reference],
       [the main use of pyRiemann; the common average reference gives PSD
       matrices],
-    [Masked], [BNCI2014_001 subject 1, in 4 groups that observe 50 or 80 % of
+    [Masked], [BNCI2014_001 subject 1, in 4 groups that observe 50 or 80~% of
       the electrodes],
       [recordings with different montages, for the masked and NaN means],
     [TEP], [Tennessee Eastman process simulations (Rieth et al., 2017), 52
@@ -387,12 +396,12 @@ are medians over the matrices.
     table.hline(stroke: 0.5pt),
     [Simulated], [4, 16, 64], [4, 20, 100], [scale $10^(-12)$, 1, $10^6$; condition $10^2$, $10^6$; SPD or PSD inputs (common or independent kernels)], [162],
     [BNCI2014_001], [22], [20, 100, 576], [9 subjects; SCM, OAS, Ledoit-Wolf; with or without common average reference (PSD); eigenvalues $10^(-2)$ to $10^3$], [162],
-    [RiemannianGaussian], [4, 8], [20, 100, 200], [dispersion 0.25 or 1, 0 to 4 apart, 0, 5 or 20 % outliers], [81],
+    [RiemannianGaussian], [4, 8], [20, 100, 200], [dispersion 0.25 or 1, 0 to 4 apart, 0, 5 or 20~% outliers], [81],
     [TEP], [52], [20, 100, 200], [fault-free or with faults; condition $2 dot 10^(10)$], [6],
     [BreizhCrops], [13], [20, 100, 200], [condition $2 dot 10^2$], [3],
     [Salinas], [5, 16], [20, 100, 200], [condition $10^3$ to $3 dot 10^4$], [6],
     [NATOPS], [24], [20, 100, 200], [SCM or OAS; condition $10^6$ or $4 dot 10^2$], [6],
-    [Masked], [22], [100, 576], [4 groups, 50 % or 80 % of the electrodes], [4],
+    [Masked], [22], [100, 576], [4 groups, 50~% or 80~% of the electrodes], [4],
     table.hline(),
   ),
   caption: [Grid of each family.],
@@ -403,12 +412,14 @@ The 27 RiemannianGaussian configurations of dimension 8 and dispersion
 Its slice sampler starts from $x_0 tilde cal(N)(0, I)$ whatever the
 dispersion, and evaluates the density of the log-eigenvalues with
 `np.exp`; with $sigma = 0.25 \/ sqrt(8)$ the density underflows to 0 at
-$x_0$ in about one draw of five (19 %), each task draws its data several
+$x_0$ in about one draw of five (19~%), each task draws its data several
 times, and the shrinkage loop never accepts a point. The same sampler
 restarts every sample from $x_0$, so its draws are not a Markov chain: in
 dimension 2, their mean is 0.5 to 0.7 away from that of the exact
 rejection sampler. The RiemannianGaussian clouds are therefore SPD clouds
-of controlled spread rather than exact Riemannian Gaussian samples. TEP is measurable only at tolerances of $10^(-4)$ and above for
+of controlled spread rather than exact Riemannian Gaussian samples.
+
+TEP is measurable only at tolerances of $10^(-4)$ and above for
 most means, its rounding floor being $epsilon dot "cond" approx 4 dot
 10^(-6)$.
 
@@ -416,10 +427,11 @@ most means, its rounding floor being $epsilon dot "cond" approx 4 dot
 
 @fig-main shows the cases that decide the recommendations: for the log-det
 and Wasserstein means, the relative update and the BW gradient fall in the
-early zone on part of the data, the step length does not. Appendix A has the
-same figure for every mean and criterion of the tables.
+early zone on part of the data, the step length does not. @calibration[Appendix] has
+the same figure for every mean and criterion of the tables.
 
 #figure(
+  placement: auto,
   image("calibration_main.png", width: 100%),
   caption: [Criterion against true error at every iteration, one point per
     iteration and run. Green: the criterion over-estimates the error, a stop
@@ -431,10 +443,14 @@ same figure for every mean and criterion of the tables.
 
 == Riemann, log-det and power means <riemann>
 
-#crit-table("riemann")
+#figure(
+  placement: auto,
+  crit-table("riemann"),
+  caption: [Stops of each criterion for the Riemann, log-det and power means, all datasets pooled (SPD inputs): runs that never stop and that stop early (%), and 95th percentile of error / tol (@protocol).],
+) <tab-riemann>
 
 The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
-the error below $0.5 dot "tol"$ for 95 % of the runs at $10^(-8)$ (at most
+the error below $0.5 dot "tol"$ for 95~% of the runs at $10^(-8)$ (at most
 $1.2 dot "tol"$), after at most 28 iterations; the residual of the power
 mean (what `mean_power` uses, up to $sqrt(n)$) below $1.3 dot "tol"$ (at
 most $1.9 dot "tol"$). Both are kept. The step length is safe for the two
@@ -442,23 +458,28 @@ means too, but stops later (up to 211 iterations for the Riemannian mean on
 NATOPS).
 
 `mean_logdet` stops today on the absolute update with $"tol" = 10^(-4)$:
-it stops early or never in about half the runs. Its relative update stops
-early in 4.5 % of the runs at $10^(-8)$ (up to $136 dot "tol"$; 6 % of the
-runs on BNCI, 28 % on NATOPS, 17 % on Salinas); its step length never does (95 % below $0.8 dot "tol"$, at
+it stops early or never in 57~% of the Simulated runs, depending on the
+scale of the data, and early in 44~% of the NATOPS runs. Its relative update stops
+early in 4.5~% of the runs at $10^(-8)$ (up to $136 dot "tol"$; 6~% of the
+runs on BNCI, 28~% on NATOPS, 17~% on Salinas); its step length never does (95~% below $0.8 dot "tol"$, at
 most $4 dot "tol"$). The log-det mean converges slowly on ill-conditioned
 data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
 
 == Wasserstein means <wasserstein>
 
-#crit-table("wasserstein")
+#figure(
+  placement: auto,
+  crit-table("wasserstein"),
+  caption: [Same as @tab-riemann, Wasserstein means, without and with the `rank` parameter.],
+) <tab-wasserstein>
 
 `mean_wasserstein` stops on $norm(J)_F$, $J$ the Wasserstein gradient,
 which scales with $M$. Its relative version (`grad_bw`) under-estimates
-the affine-invariant error and stops early in 20 to 30 % of the runs: the
+the affine-invariant error and stops early in 20 to 36~% of the runs: the
 Bures-Wasserstein metric weighs the small eigenvalues less than the
-affine-invariant one. The relative update stops early in 9.6 % of the runs
-at $10^(-8)$; the whitened gradient (`residual`) and the step length never
-do (95 % below $1.7 dot "tol"$ and $0.1 dot "tol"$).
+affine-invariant one. The relative update stops early in 9.6~% of the runs
+at $10^(-8)$; the whitened gradient (`residual`, not in the table) and the step length never
+do (95~% below $1.7 dot "tol"$ and $0.1 dot "tol"$).
 
 *Rounding floor of the log/exp iteration.* Without the `rank` parameter,
 `mean_wasserstein` iterates with `log_map_wasserstein` and
@@ -478,32 +499,42 @@ SPD inputs too.
 
 *PSD inputs.* On rank-deficient inputs, only the fixed-rank mean with the
 rank of the data converges reliably; there, the relative BW gradient is
-calibrated (95 % of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
-$7.9 dot "tol"$; 0.8 % early at $10^(-6)$), but needs up to 474
+calibrated (95~% of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
+$7.9 dot "tol"$; 0.8~% early at $10^(-6)$), but needs up to 474
 iterations on the Simulated grid, against 50 by default.
 
 == Thompson and ALE means <thompson>
 
-#crit-table("thompson_ale")
+#figure(
+  placement: auto,
+  crit-table("thompson_ale"),
+  caption: [Same as @tab-riemann, Thompson and ALE means.],
+) <tab-thompson>
 
 The inductive Thompson mean converges sublinearly: after 500 iterations,
 the reference is not converged below about $10^(-4)$, so the runs are
-unmeasurable at smaller tolerances. At $10^(-4)$, every criterion stops
-early: the update shrinks faster than the error. No criterion can be
+unmeasurable at smaller tolerances. At $10^(-4)$, where about half the runs
+are measurable, every criterion stops early, in a third (absolute update)
+to almost all (relative update) of them: the update shrinks faster than
+the error. No criterion can be
 recommended from these runs; `maxiter` is the only control that does what
 it says. #todo[A criterion on the change over a window of iterations is
 left to test.]
 
-The ALE mean is calibrated with the step length (95 % of the errors
-below $0.04 dot "tol"$ at $10^(-8)$) and with the relative update (below
-$0.6 dot "tol"$, at most $6.5 dot "tol"$ at $10^(-6)$). The step length
+The ALE mean is calibrated with the step length (95~% of the errors
+below $0.04 dot "tol"$ at $10^(-8)$) and with the relative update (95~% below
+$0.6 dot "tol"$ at $10^(-8)$; at most $6.5 dot "tol"$, on TEP at $10^(-6)$). The step length
 is recommended, for uniformity with the other means; it needs up to 63
 iterations (NATOPS). Its own criterion $d_R (I, "diag" delta)$ is not
 recorded by the benchmark.
 
 == ALM, BMP and cheap means <alm>
 
-#crit-table("alm_bmp_cheap")
+#figure(
+  placement: auto,
+  crit-table("alm_bmp_cheap"),
+  caption: [Same as @tab-riemann, ALM, BMP and cheap means (Simulated grid only for ALM and BMP).],
+) <tab-alm>
 
 These means iterate on $K$ matrices at once. The relative update of the
 mean of the iterates is calibrated, and over-estimates the error by orders
@@ -526,7 +557,7 @@ below. The corrected descent of `bugfix/maskedmean-riemann-gradient` (job
 1057584) uses the Riemannian gradient of the masked cost, with
 backtracking, and neither mean breaks down any more.
 
-The figures below are from job 1057815, whose reference is the mean
+The numbers below, and @fig-masked, are from job 1057815, whose reference is the mean
 after 20000 iterations (rounding floor $10^(-11)$).
 
 - *keep = 0.8.* Every electrode pair is observed together in at least one
@@ -541,8 +572,8 @@ after 20000 iterations (rounding floor $10^(-11)$).
   together. The convergence is still linear, but slow: rate about
   $0.998$ ($n = 100$) and $0.9965$ ($n = 576$) per iteration, the mean
   being ill-conditioned (smallest eigenvalue about $10^(-4)$). The error
-  is then about $1 \/ (1 - rho)$ times the gradient norm (600 and 285
-  times), and every criterion stops early: 95th percentile of the error
+  is then hundreds of times the gradient norm (600 and 285 times, of the
+  order of $1 \/ (1 - rho)$), and every criterion stops early: 95th percentile of the error
   between $126 dot "tol"$ and $480 dot "tol"$. Reaching an error of
   $10^(-8)$ takes about 8000 iterations on $n = 100$. With the default
   `maxiter=100`, the mean is still at $d_R approx 0.6$ ($n = 100$) and
@@ -586,11 +617,12 @@ and, for the affine-invariant means, affine-invariant. The step length
 $d_R (M_k, M_(k-1))$ meets both requirements, costs one generalised
 eigendecomposition per iteration, and is calibrated on every dataset for
 every SPD mean but Thompson's: it is the rule we recommend wherever a mean
-has no criterion of its own that does as well. Tolerances below $10^(-8)$
-fall under the rounding floor of most data. @tab-reco gives the rule for
-each mean. `maxiter` is the largest number of iterations a recommended rule
-needed, over all datasets, rounded up; the stops are located on a grid of
-ratio 1.5, so it is an upper bound.
+has no criterion of its own that does as well. Smaller tolerances
+leave no margin above the rounding floor of ill-conditioned data. @tab-reco gives the rule for
+each mean. For the rules that change, `maxiter` is the largest number of iterations
+the recommended rule needed over all datasets, rounded up; the others keep
+their default. The stops are located on a grid of ratio 1.5, so it is an
+upper bound.
 
 #figure(
   table(
@@ -620,7 +652,7 @@ ratio 1.5, so it is an upper bound.
 = Calibration figures <calibration>
 
 Same layout and colours as @fig-main, for every mean and criterion of the
-tables of @results.
+tables of @results and for the masked means.
 
 #figure(image("calibration_riemann.png", width: 100%),
   caption: [Riemann, log-det and power means.]) <fig-riemann>
