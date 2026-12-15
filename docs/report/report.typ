@@ -158,7 +158,7 @@ Five facts support these verdicts:
   condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
   floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
   mean reaches $5 dot 10^(-7)$, a tenth of $epsilon dot "cond"$, while
-  slower iterations stall above it (@wasserstein, @coverage). With
+  slower iterations stall above it (@wasserstein, @datasets). With
   condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
   that stays above the floor with the margin of $"tol" \/ 10$ the protocol
   needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
@@ -320,6 +320,98 @@ The tables pool every dataset (SPD inputs). Bold red cells: 10 % of the runs
 or more never stop or stop early, or the 95th percentile of error / tol is
 10 or more.
 
+= Datasets <datasets>
+
+A criterion is judged on data that differ in what matters for convergence:
+scale, dimension, number of matrices, conditioning, rank and missing
+channels (@tab-datasets). The simulated grids control scale and
+conditioning, so that the unit-free and affine-invariant criteria can be
+told apart from the others; the real datasets bring the spectra met in
+practice, from satellite covariances of condition number $2 dot 10^2$ to
+process covariances in heterogeneous units ($2 dot 10^10$), beyond the EEG
+of brain-computer interfaces, the main use of pyRiemann.
+
+#figure(
+  text(size: 9pt, table(
+    columns: (auto, 1.6fr, 1fr),
+    align: left,
+    stroke: none,
+    inset: (x: 3pt, y: 3pt),
+    table.hline(),
+    table.header([*family*], [*data and matrices*], [*why it is in the benchmark*]),
+    table.hline(stroke: 0.5pt),
+    [Simulated], [$X_i = s C^(1\/2) exp(sigma S_i) C^(1\/2)$, $S_i$ Wigner
+      matrices; PSD inputs projected on a common or random kernel],
+      [controls scale and conditioning],
+    [Riemannian\ Gaussian], [`make_gaussian_blobs` and `make_outliers` of
+      pyRiemann: two clouds and outliers],
+      [clusters with outliers, as met by classifiers and robust means],
+    [BNCI2014_001], [EEG motor imagery (MOABB), 22 electrodes, 9 subjects;
+      SCM, OAS or Ledoit-Wolf covariances of 4 s epochs filtered at 8-32 Hz,
+      with or without common average reference],
+      [the main use of pyRiemann; the common average reference gives PSD
+      matrices],
+    [Masked], [BNCI2014_001 subject 1, in 4 groups that observe 50 or 80 % of
+      the electrodes],
+      [recordings with different montages, for the masked and NaN means],
+    [TEP], [Tennessee Eastman process simulations (Rieth et al., 2017), 52
+      process variables in their own units; SCM of runs of 500 samples],
+      [extreme conditioning from heterogeneous units],
+    [BreizhCrops], [Sentinel-2 time series of crop parcels, 13 bands; OAS
+      covariances distributed by de Surrel et al. (ICML 2025)],
+      [satellite time series, well conditioned, used for Riemannian
+      Gaussian models],
+    [Salinas], [hyperspectral image (204 bands) reduced by PCA to 5 or 16
+      components; SCM of the pixels of $9 times 9$ windows],
+      [covariances of image patches, as in remote sensing],
+    [NATOPS], [UEA motion capture of gestures, 24 coordinates of the hands
+      and arms, 360 series of 51 samples; SCM or OAS],
+      [short series: the SCM is ill-conditioned, OAS regularises it],
+    table.hline(),
+  )),
+  caption: [Datasets of the benchmark.],
+) <tab-datasets>
+
+Every dataset is run with 3 repetitions per configuration (a new draw or
+subset of matrices each time) on the grid of @tab-grid. Condition numbers
+are medians over the matrices.
+
+#figure(
+  table(
+    columns: (auto, auto, auto, 1fr, auto),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*family*], [*$n$*], [*matrices*], [*grid and conditioning*], [*configs*]),
+    table.hline(stroke: 0.5pt),
+    [Simulated], [4, 16, 64], [4, 20, 100], [scale $10^(-12)$, 1, $10^6$; condition $10^2$, $10^6$; SPD or PSD inputs (common or independent kernels)], [162],
+    [BNCI2014_001], [22], [20, 100, 576], [9 subjects; SCM, OAS, Ledoit-Wolf; with or without common average reference (PSD); eigenvalues $10^(-2)$ to $10^3$], [162],
+    [RiemannianGaussian], [4, 8], [20, 100, 200], [dispersion 0.25 or 1, 0 to 4 apart, 0, 5 or 20 % outliers], [81],
+    [TEP], [52], [20, 100, 200], [fault-free or with faults; condition $2 dot 10^(10)$], [6],
+    [BreizhCrops], [13], [20, 100, 200], [condition $2 dot 10^2$], [3],
+    [Salinas], [5, 16], [20, 100, 200], [condition $10^3$ to $3 dot 10^4$], [6],
+    [NATOPS], [24], [20, 100, 200], [SCM or OAS; condition $10^6$ or $4 dot 10^2$], [6],
+    [Masked], [22], [100, 576], [4 groups, 50 % or 80 % of the electrodes], [4],
+    table.hline(),
+  ),
+  caption: [Grid of each family.],
+) <tab-grid>
+
+The 27 RiemannianGaussian configurations of dimension 8 and dispersion
+0.25 are missing: `make_gaussian_blobs` of pyRiemann loops forever there.
+Its slice sampler starts from $x_0 tilde cal(N)(0, I)$ whatever the
+dispersion, and evaluates the density of the log-eigenvalues with
+`np.exp`; with $sigma = 0.25 \/ sqrt(8)$ the density underflows to 0 at
+$x_0$ in about one draw of five (19 %), each task draws its data several
+times, and the shrinkage loop never accepts a point. The same sampler
+restarts every sample from $x_0$, so its draws are not a Markov chain: in
+dimension 2, their mean is 0.5 to 0.7 away from that of the exact
+rejection sampler. The RiemannianGaussian clouds are therefore SPD clouds
+of controlled spread rather than exact Riemannian Gaussian samples. TEP is measurable only at tolerances of $10^(-4)$ and above for
+most means, its rounding floor being $epsilon dot "cond" approx 4 dot
+10^(-6)$.
+
 = Results by mean <results>
 
 @fig-main shows the cases that decide the recommendations: for the log-det
@@ -466,44 +558,6 @@ observed together, the gradient norm underestimates the error by
 $1 \/ (1 - rho)$: a stop on $Delta_k hat(rho) \/ (1 - hat(rho)) <= "tol"$,
 with $hat(rho) = Delta_k \/ Delta_(k-1)$ the observed contraction of the
 update $Delta_k$, is a candidate, not benchmarked here.
-
-= Coverage <coverage>
-
-Every dataset is run with 3 repetitions per configuration (a new draw or
-subset of matrices each time). Condition numbers are medians over the
-matrices.
-
-#table(
-  columns: (auto, auto, auto, 1fr, auto),
-  stroke: none,
-  inset: (x: 4pt, y: 3pt),
-  table.hline(),
-  table.header([*family*], [*$n$*], [*matrices*], [*grid and conditioning*], [*configs*]),
-  table.hline(stroke: 0.5pt),
-  [Simulated], [4, 16, 64], [4, 20, 100], [scale $10^(-12)$, 1, $10^6$; condition $10^2$, $10^6$; SPD or PSD inputs (common or independent kernels)], [162],
-  [BNCI2014_001], [22], [20, 100, 576], [EEG motor imagery, 9 subjects; SCM, OAS, Ledoit-Wolf; with or without common average reference (PSD); eigenvalues $10^(-2)$ to $10^3$], [162],
-  [RiemannianGaussian], [4, 8], [20, 100, 200], [two Riemannian Gaussian clouds, dispersion 0.25 or 1, 0 to 4 apart, 0, 5 or 20 % outliers], [81],
-  [TEP], [52], [20, 100, 200], [Tennessee Eastman process, fault-free or with faults; condition $2 dot 10^(10)$], [6],
-  [BreizhCrops], [13], [20, 100, 200], [Sentinel-2 bands (de Surrel et al.); condition $2 dot 10^2$], [3],
-  [Salinas], [5, 16], [20, 100, 200], [hyperspectral image after PCA; condition $10^3$ to $3 dot 10^4$], [6],
-  [NATOPS], [24], [20, 100, 200], [motion capture, SCM or OAS; condition $10^6$ or $4 dot 10^2$], [6],
-  [Masked], [22], [100, 576], [BNCI2014_001 subject 1, 4 groups of 50 % or 80 % of the electrodes], [4],
-  table.hline(),
-)
-
-The 27 RiemannianGaussian configurations of dimension 8 and dispersion
-0.25 are missing: `make_gaussian_blobs` of pyRiemann loops forever there.
-Its slice sampler starts from $x_0 tilde cal(N)(0, I)$ whatever the
-dispersion, and evaluates the density of the log-eigenvalues with
-`np.exp`; with $sigma = 0.25 \/ sqrt(8)$ the density underflows to 0 at
-$x_0$ in about one draw of five (19 %), each task draws its data several
-times, and the shrinkage loop never accepts a point. The same sampler
-restarts every sample from $x_0$, so its draws are not a Markov chain: in
-dimension 2, their mean is 0.5 to 0.7 away from that of the exact
-rejection sampler. The RiemannianGaussian clouds are therefore SPD clouds
-of controlled spread rather than exact Riemannian Gaussian samples. TEP is measurable only at tolerances of $10^(-4)$ and above for
-most means, its rounding floor being $epsilon dot "cond" approx 4 dot
-10^(-6)$.
 
 = Limits <limits>
 
