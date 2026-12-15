@@ -226,6 +226,23 @@ $10^(-1)$ where it does not.
 
 = Stopping strategies <strategies>
 
+Every iterative mean of pyRiemann follows Algorithm 1; the means differ
+by their step $T$ and their criterion $c$.
+
+#figure(
+  kind: "algorithm",
+  supplement: [Algorithm],
+  pseudocode-list(booktabs: true, numbered-title: [Iterative mean with a stopping rule])[
+    + *input:* matrices $X_1, dots, X_K$, weights $w_i$, criterion $c$, `tol`, `maxiter`
+    + $M_0 <-$ `init`, the weighted Euclidean mean by default
+    + *for* $k = 1, dots, "maxiter"$ *do*
+      + $M_k <- T(M_(k-1))$ #h(1fr) one step: fixed point, gradient or recursion
+      + *if* $c(M_k, M_(k-1)) <= "tol"$ *then return* $M_k$
+    + *end*
+    + *return* $M_"maxiter"$, with a warning: convergence not reached
+  ],
+) <algo-mean>
+
 With $M_k$ the iterate, $Y_i = M_k^(-1/2) X_i M_k^(-1/2)$ the whitened
 matrices and $M_"ref"$ the same mean run for 500 iterations, the benchmark
 records, at every iteration:
@@ -281,6 +298,23 @@ not a usable rule.
   and $10^6$ and sets their conditioning to $10^2$ or $10^6$: an
   affine-invariant mean should not notice, a good criterion should not
   either.
+
+Algorithm 2 replays a rule offline, from the recorded trajectories.
+
+#figure(
+  kind: "algorithm",
+  supplement: [Algorithm],
+  pseudocode-list(booktabs: true, numbered-title: [Evaluation of a rule $(c, "tol")$ on one run])[
+    + $M_"ref" <-$ Algorithm 1 with `tol` $= 0$, `maxiter` $= 500$ (20000 for the masked means)
+    + *for* $k$ in $1, 2, 3, 4, 6, 9, 13, dots$ *do* #h(1fr) ratio 1.5
+      + run Algorithm 1 with `tol` $= 0$, `maxiter` $= k$; record $c(M_k)$ and $e_k = d_R (M_k, M_"ref")$
+    + *end*
+    + *if* $min_k e_k > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
+    + $k^* <-$ first $k$ with $c(M_k) <= "tol"$; *never* if there is none
+    + quality $<- e_(k^*) \/ "tol"$; *early* if quality $> 10$
+    + oracle $k^circle.small <-$ first $k$ with $e_k <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
+  ],
+) <algo-eval>
 
 The tables pool every dataset (SPD inputs). Bold red cells: 10 % of the runs
 or more never stop or stop early, or the 95th percentile of error / tol is
