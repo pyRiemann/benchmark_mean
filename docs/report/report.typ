@@ -27,8 +27,7 @@
   accepted: none,
   aux: (
     get-notice: _ => [Technical report of the benchmark
-      #link("https://github.com/pyRiemann/benchmark_mean")[`pyRiemann/benchmark_mean`]
-      (pyRiemann \#429, \#534), December 2026.],
+      #link("https://github.com/pyRiemann/benchmark_mean")[`pyRiemann/benchmark_mean`], December 2026.],
   ),
 )
 
@@ -90,7 +89,7 @@ Every iterative mean of pyRiemann stops when a criterion falls below `tol`,
 or after `maxiter` iterations. The benchmark records the whole trajectory of
 each mean with `tol = 0` and asks, afterwards, which criterion would have
 stopped it at the right time: with a true error close to `tol`, without
-running much longer than needed. @tab-verdict says whether the stopping rule
+running much longer than needed. @tab-verdict proposes whether the stopping rule
 of each mean should be kept; the criterion, tolerance and number of
 iterations recommended for each mean are in @conclusion.
 
@@ -101,7 +100,7 @@ iterations recommended for each mean are in @conclusion.
     stroke: none,
     inset: (x: 4pt, y: 3pt),
     table.hline(),
-    table.header([*mean*], [*verdict*], [*what changes*]),
+    table.header([*mean*], [*proposition*], [*what changes*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [keep], [--],
     [`logdet`], [change], [step length instead of the absolute update, `maxiter` 250],
@@ -119,7 +118,7 @@ iterations recommended for each mean are in @conclusion.
     (@tab-reco).],
 ) <tab-verdict>
 
-Five facts support these verdicts:
+Those propositions are based on the following observations:
 
 - *Independence from the data.* A criterion with a unit, such as
   $norm(M_k - M_(k-1))_F$, depends on the scale of the data. At
@@ -142,8 +141,8 @@ Five facts support these verdicts:
   dominated by the largest eigenvalues and hides the changes of the small
   ones, which the affine-invariant step weighs equally.
 - *Some defaults are short.* The default `maxiter` (50 for most means,
-  100 for the power, ALM and masked means) stops log-det before $10^(-8)$ on NATOPS and Salinas (up
-  to 211 iterations), ALE on NATOPS (63), the fixed-rank Wasserstein mean
+  100 for the power, ALM and masked means) stops log-det before $10^(-8)$ on two of the application datasets (up
+  to 211 iterations), ALE on one of them (63), the fixed-rank Wasserstein mean
   on PSD inputs (474), the masked means everywhere.
 - *Tolerance floor at $10^(-8)$.* The floor follows from rounding, not only
   from the experiments. A matrix computed with backward-stable operations
@@ -189,7 +188,7 @@ $10^(-1)$ where it does not.
     stroke: none,
     inset: (x: 3pt, y: 3pt),
     table.hline(),
-    table.header([*mean*], [*definition*], [*equivariant under*], [*rule today*]),
+    table.header([*mean*], [*definition*], [*equivariant under*], [*current rule*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [$arg min_M sum_i w_i d_R^2 (M, X_i)$,
       $d_R (A, B) = norm(log(A^(-1/2) B A^(-1/2)))_F$],
@@ -222,7 +221,7 @@ $10^(-1)$ where it does not.
   )),
   caption: [Iterative means of pyRiemann. Scaling: $X_i |-> c X_i$;
     congruence: $X_i |-> A X_i A^T$, $A$ invertible (orthogonal: $A$
-    orthogonal); inversion: $X_i |-> X_i^(-1)$. Rule today: criterion
+    orthogonal); inversion: $X_i |-> X_i^(-1)$. Current rule: criterion
     ($J$ the gradient of the mean's cost), default `tol` and `maxiter`. --: not established here (the cheap mean
     did not converge to $10^(-12)$ on the test matrices, the masked mean of
     master breaks down).],
@@ -285,7 +284,7 @@ to, and exist only for the means defined by an equation: Thompson, ALM, BMP,
 cheap and ALE have none. `cost_excess` needs $M_"ref"$: it is a diagnostic,
 not a usable rule.
 
-= How the criteria are judged <protocol>
+= Evaluation of criteria <protocol>
 
 - *Runs.* Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
   geometrically (ratio 1.5: 1, 2, 3, 4, 6, 9, 13, 19, ...). Three
@@ -344,7 +343,7 @@ of brain-computer interfaces, the main use of pyRiemann.
     stroke: none,
     inset: (x: 3pt, y: 3pt),
     table.hline(),
-    table.header([*family*], [*data and matrices*], [*why it is in the benchmark*]),
+    table.header([*family*], [*data and matrices*], [*specificity*]),
     table.hline(stroke: 0.5pt),
     [Simulated], [$X_i = s C^(1\/2) exp(sigma S_i) C^(1\/2)$, $S_i$ Wigner
       matrices; PSD inputs projected on a common or random kernel],
@@ -628,7 +627,7 @@ upper bound.
     stroke: none,
     inset: (x: 4pt, y: 3pt),
     table.hline(),
-    table.header([*mean*], [*pyRiemann today*], [*recommended criterion*], [*tol*], [*maxiter*]),
+    table.header([*mean*], [*current rule*], [*recommended criterion*], [*tol*], [*maxiter*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
     [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M_k, M_(k-1))$], [$10^(-8)$], [250],
