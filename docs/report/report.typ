@@ -322,6 +322,21 @@ or more never stop or stop early, or the 95th percentile of error / tol is
 
 = Results by mean <results>
 
+@fig-main shows the cases that decide the recommendations: for the log-det
+and Wasserstein means, the relative update and the BW gradient fall in the
+early zone on part of the data, the step length does not. Appendix A has the
+same figure for every mean and criterion of the tables.
+
+#figure(
+  image("calibration_main.png", width: 100%),
+  caption: [Criterion against true error at every iteration, one point per
+    iteration and run. Green: the criterion over-estimates the error, a stop
+    is safe; red: the error is more than ten times the criterion, a stop
+    there is early (as in the tables). Simulated, NATOPS and Salinas are
+    highlighted, the other datasets are in gray. SPD and PSD runs of the
+    Wasserstein mean are drawn together.],
+) <fig-main>
+
 == Riemann, log-det and power means <riemann>
 
 #crit-table("riemann")
@@ -340,11 +355,6 @@ early in 4.5 % of the runs at $10^(-8)$ (up to $136 dot "tol"$; 6 % of the
 runs on BNCI, 28 % on NATOPS, 17 % on Salinas); its step length never does (95 % below $0.8 dot "tol"$, at
 most $4 dot "tol"$). The log-det mean converges slowly on ill-conditioned
 data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
-
-#figure(image("calibration_riemann.png", width: 100%),
-  caption: [Criterion against true error at every iteration, one point per
-  iteration and run. Points below the diagonal: the criterion over-estimates
-  the error (safe); above: it stops too early.])
 
 == Wasserstein means <wasserstein>
 
@@ -379,9 +389,6 @@ rank of the data converges reliably; there, the relative BW gradient is
 calibrated (95 % of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
 $7.9 dot "tol"$; 0.8 % early at $10^(-6)$), but needs up to 474
 iterations on the Simulated grid, against 50 by default.
-
-#figure(image("calibration_wasserstein.png", width: 100%),
-  caption: [As above, Wasserstein means. SPD and PSD runs are drawn together.])
 
 == Thompson and ALE means <thompson>
 
@@ -553,3 +560,28 @@ ratio 1.5, so it is an upper bound.
   ),
   caption: [Recommended stopping rule of each mean.],
 ) <tab-reco>
+
+#show: appendix
+
+= Calibration figures <calibration>
+
+Same layout and colours as @fig-main, for every mean and criterion of the
+tables of @results.
+
+#figure(image("calibration_riemann.png", width: 100%),
+  caption: [Riemann, log-det and power means.]) <fig-riemann>
+
+#figure(image("calibration_wasserstein.png", width: 100%),
+  caption: [Wasserstein means, without and with the `rank` parameter (full
+    rank, and the rank of the data on PSD inputs).]) <fig-wasserstein>
+
+#figure(image("calibration_thompson_ale.png", width: 100%),
+  caption: [Thompson and ALE means.]) <fig-thompson>
+
+#figure(image("calibration_alm_bmp_cheap.png", width: 100%),
+  caption: [ALM, BMP and cheap means (Simulated grid only for ALM and
+    BMP).]) <fig-alm>
+
+#figure(image("calibration_masked.png", width: 100%),
+  caption: [Masked and NaN Riemannian means with the corrected descent,
+    Masked dataset (job 1057815).]) <fig-masked>

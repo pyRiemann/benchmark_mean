@@ -11,7 +11,8 @@ error or of the reference) are counted as unmeasurable at that tolerance.
 
 RESULTS are parquet files of benchopt or folders of them. Writes
 ``outputs/report/stops.csv`` (one row per run, criterion and tolerance),
-``docs/report/data/summary.csv``, ``headline.csv`` and ``docs/report/calibration_<group>.png``.
+``docs/report/data/summary.csv``, ``headline.csv`` and ``docs/report/calibration_<group>.png``
+(``calibration_main.png``: the cases of the main text).
 """
 
 import argparse
@@ -29,17 +30,13 @@ from benchmark_utils.stopping import CRITERIA, stop_at
 
 TOLS = (1e-2, 1e-4, 1e-6, 1e-8, 1e-10)
 EARLY = 10  # an error above EARLY * tol at the stop is an early stop
-# validated categorical palette (cross-montage-spd), fixed order
-FAMILIES = {
-    "Simulated": "#257de0",
-    "BNCI2014_001": "#f47230",
-    "Masked": "#00b894",
-    "RiemannianGaussian": "#f2a600",
-    "TEP": "#ee7fac",
-    "BreizhCrops": "#008a17",
-    "Salinas": "#6a4ce2",
-    "NATOPS": "#ec4647",
-}
+# three families named in the report, in the validated categorical palette
+# (all pairs pass the colour-blind checks only up to three colours); the
+# other families are drawn in gray
+HIGHLIGHT = {"Simulated": "#257de0", "NATOPS": "#f47230", "Salinas": "#00b894"}
+OTHER = "#9c9c9c"
+INK2 = "#666666"
+SAFE, EARLY_ZONE = "#0aac23", "#dc3c3d"  # status colours, washed
 GROUPS = {
     "riemann": (
         ("riemann", "logdet", "power p=0.5", "power p=-0.5"),
@@ -66,6 +63,11 @@ GROUPS = {
         ("residual", "grad_riemann", "rel_update"),
     ),
 }
+# figure of the main text: the two means whose rule changes most
+MAIN = (
+    ("logdet", ("rel_update", "residual", "dist_update")),
+    ("wasserstein", ("grad_bw", "rel_update", "dist_update")),
+)
 
 
 def mean_label(solver_name):
@@ -203,25 +205,41 @@ def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
     return pd.DataFrame(rows)
 
 
-def calibration(df, group, out):
-    means, crits = GROUPS[group]
-    means = [m for m in means if m in set(df["mean"])]
-    if not means:
+def calibration(df, rows, path):
+    """Criterion against true error, one row of panels per mean.
+
+    ``rows`` is a sequence of (mean, criteria). Green zone: the criterion
+    over-estimates the error, a stop is safe; red zone: the error is more
+    than EARLY times the criterion, a stop there is early.
+    """
+    rows = [(m, c) for m, c in rows if m in set(df["mean"])]
+    if not rows:
         return
+    n_cols = max(len(c) for _, c in rows)
     fig, axes = plt.subplots(
-        len(means),
-        len(crits),
-        figsize=(3.2 * len(crits), 2.8 * len(means)),
+        len(rows),
+        n_cols,
+        figsize=(5.5, 1.75 * len(rows) + 0.25),
         sharex=True,
         sharey=True,
         squeeze=False,
     )
     lim = (1e-16, 1e2)
-    for row, mean in zip(axes, means):
+    x = np.geomspace(*lim, 50)
+    families = set(df.loc[df["mean"].isin([m for m, _ in rows]), "family"])
+    single = len(families) == 1
+    for row, (mean, crits) in zip(axes, rows):
         d = df[(df["mean"] == mean) & (df["stop_val"] > 0)]
         for ax, crit in zip(row, crits):
-            ax.plot(lim, lim, color="#9e9e9e", lw=1, ls="--", zorder=0)
-            for fam, color in FAMILIES.items():
+            ax.fill_between(x, lim[0], x, color=SAFE, alpha=0.08, lw=0)
+            ax.fill_between(
+                x, EARLY * x, lim[1], color=EARLY_ZONE, alpha=0.08, lw=0
+            )
+            ax.plot(lim, lim, color=INK2, lw=0.6, ls="--", zorder=1)
+            ax.text(3e-1, 1e-14, "safe", color=INK2, fontsize=6, ha="right")
+            ax.text(1e-14, 1e-1, "early", color=INK2, fontsize=6, va="top")
+            # gray families first, the highlighted ones on top
+            for fam in sorted(families, key=lambda f: f in HIGHLIGHT):
                 p = d[
                     (d["family"] == fam) & (d[crit] > 0) & (d["dist_ref"] > 0)
                 ]
@@ -229,37 +247,51 @@ def calibration(df, group, out):
                     continue
                 if len(p) > 5000:
                     p = p.sample(5000, random_state=0)
+                color = INK2 if single else HIGHLIGHT.get(fam, OTHER)
                 ax.scatter(
                     p[crit],
                     p["dist_ref"],
-                    s=3,
+                    s=1.5,
                     color=color,
-                    alpha=0.4,
+                    alpha=0.5 if fam in HIGHLIGHT else 0.3,
                     lw=0,
-                    label=fam,
+                    label=fam if fam in HIGHLIGHT else "other datasets",
                     rasterized=True,
+                    zorder=2,
                 )
             ax.set(xscale="log", yscale="log", xlim=lim, ylim=lim)
-            ax.set_title(f"{mean}: {crit}", fontsize=9)
+            ax.set_xticks([1e-15, 1e-10, 1e-5, 1])
+            ax.set_yticks([1e-15, 1e-10, 1e-5, 1])
+            ax.set_title(f"{mean}: {crit}", fontsize=7)
+        for ax in row[len(crits) :]:
+            ax.set_visible(False)
     for ax in axes[-1]:
-        ax.set_xlabel("criterion")
+        ax.set_xlabel("criterion", fontsize=7)
     for ax in axes[:, 0]:
-        ax.set_ylabel("true error")
+        ax.set_ylabel("true error", fontsize=7)
+    for ax in axes.flat:
+        ax.tick_params(labelsize=6, colors=INK2)
+        for spine in ax.spines.values():
+            spine.set_color("#c2c2c2")
     seen = {}
     for ax in axes.flat:
         seen.update(zip(*ax.get_legend_handles_labels()[::-1]))
-    labels = [f for f in FAMILIES if f in seen]
-    fig.legend(
-        [seen[f] for f in labels],
-        labels,
-        loc="lower center",
-        ncol=4,
-        frameon=False,
-        fontsize=8,
-        markerscale=4,
+    labels = [f for f in (*HIGHLIGHT, "other datasets") if f in seen]
+    if not single:
+        fig.legend(
+            [seen[f] for f in labels],
+            labels,
+            loc="lower center",
+            ncol=len(labels),
+            frameon=False,
+            fontsize=7,
+            markerscale=4,
+            labelcolor=INK2,
+        )
+    fig.tight_layout(
+        rect=(0, 0 if single else 0.25 / fig.get_figheight(), 1, 1)
     )
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
-    fig.savefig(out / f"calibration_{group}.png", dpi=150)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
@@ -276,8 +308,11 @@ def main():
     summary = summarize(st)
     summary.to_csv(out / "data" / "summary.csv", float_format="%.3g")
     headline(summary).to_csv(out / "data" / "headline.csv", index=False)
-    for group in GROUPS:
-        calibration(df, group, out)
+    calibration(df, MAIN, out / "calibration_main.png")
+    for group, (means, crits) in GROUPS.items():
+        calibration(
+            df, [(m, crits) for m in means], out / f"calibration_{group}.png"
+        )
 
 
 if __name__ == "__main__":
