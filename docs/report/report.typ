@@ -87,57 +87,79 @@ Every iterative mean of pyRiemann stops when a criterion falls below `tol`,
 or after `maxiter` iterations. The benchmark records the whole trajectory of
 each mean with `tol = 0` and asks, afterwards, which criterion would have
 stopped it at the right time: with a true error close to `tol`, without
-running much longer than needed. The recommendation for each mean is in the
-table below; the rest of the report gives the evidence.
+running much longer than needed. @tab-verdict says whether the stopping rule
+of each mean should be kept; the criterion, tolerance and number of
+iterations recommended for each mean are in @conclusion.
 
-#table(
-  columns: (auto, 1fr, 1fr, auto, auto),
-  stroke: none,
-  inset: (x: 4pt, y: 3pt),
-  table.hline(),
-  table.header([*mean*], [*pyRiemann today*], [*recommended criterion*], [*tol*], [*maxiter*]),
-  table.hline(stroke: 0.5pt),
-  [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
-  [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M_k, M_(k-1))$], [$10^(-8)$], [250],
-  [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
-  [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
-  [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
-  [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
-  [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-  [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], [keep],
-  [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
-  table.hline(),
-)
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*mean*], [*verdict*], [*what changes*]),
+    table.hline(stroke: 0.5pt),
+    [`riemann`], [keep], [--],
+    [`logdet`], [change], [step length instead of the absolute update, `maxiter` 250],
+    [`power`], [keep], [--],
+    [`wasserstein`], [change], [step length; factor iteration for SPD inputs too],
+    [`wasserstein`, `rank`], [change], [relative BW gradient, `maxiter` 500],
+    [`thompson`], [open], [no calibrated criterion found],
+    [`ale`], [change], [step length, `maxiter` 100],
+    [`alm`, `bmp`, `cheap`], [change], [relative update of the mean of the iterates (\#534)],
+    [masked, NaN], [change], [gradient norm of the corrected descent, `maxiter` $>= 500$],
+    table.hline(),
+  ),
+  caption: [Keep or change the stopping rule of each mean.],
+) <tab-verdict>
 
-`maxiter` is the largest number of iterations a recommended rule needed,
-over all datasets, rounded up; the stops are located on a grid of ratio
-1.5, so it is an upper bound.
+Five facts support these verdicts:
 
-Four facts carry most of the table:
-
-- *Absolute criteria fail.* A criterion with a unit, such as
+- *Independence from the data.* A criterion with a unit, such as
   $norm(M_k - M_(k-1))_F$, depends on the scale of the data. At
   $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$ it stops after one
   iteration in every run, far too early; on matrices scaled by $10^6$ it
   never stops in a third of the runs; only at scale 1 does it behave
-  (`abs_update` rows below). Every recommended criterion is unit-free.
-- *The step length is calibrated for every SPD mean.* The
-  affine-invariant step $d_R (M_k, M_(k-1))$ never stops early at
-  $"tol" >= 10^(-8)$, for any SPD mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95 % of the errors at
-  the stop are below $0.8 dot "tol"$ (log-det, the worst case; at most
-  $4 dot "tol"$). The relative update $norm(M_k - M_(k-1))_F \/
-  norm(M_(k-1))_F$, as cheap, stops early on ill-conditioned data (log-det
-  4.5 % and Wasserstein 9.6 % of the runs at $10^(-8)$, every masked run):
-  the Frobenius norm hides the small eigenvalues. The error being itself
-  measured in $d_R$, part of this agreement is by construction.
+  (`abs_update` rows of the tables of @results). Every recommended
+  criterion is unit-free, and the affine-invariant ones do not depend on
+  the conditioning of the data either (@strategies).
+- *The affine-invariant step is calibrated.* The step length
+  $d_R (M_k, M_(k-1))$ never stops early at $"tol" >= 10^(-8)$, for any SPD
+  mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95 % of the
+  errors at the stop are below $0.8 dot "tol"$ (log-det, the worst case; at
+  most $4 dot "tol"$). The error being itself measured in $d_R$, part of
+  this agreement is by construction.
+- *Relative updates stop early on ill-conditioned data.* The relative
+  update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap to compute,
+  stops early in 4.5 % of the log-det runs and 9.6 % of the Wasserstein
+  runs at $10^(-8)$, and in every masked run. The Frobenius norm is
+  dominated by the largest eigenvalues and hides the changes of the small
+  ones, which the affine-invariant step weighs equally.
 - *Some defaults are short.* The default `maxiter` (50; 100 for the
-  masked means) stops log-det before
-  $10^(-8)$ on NATOPS and Salinas (up to 211 iterations), ALE on NATOPS
-  (63), the fixed-rank Wasserstein mean on PSD inputs (474), the masked
-  means everywhere.
-- *Below $10^(-8)$, rounding decides.* The true error of a mean cannot go
-  below about $epsilon dot "cond"$ ($epsilon approx 2 dot 10^(-16)$): a
-  tolerance under this floor is never reached, whatever the criterion.
+  masked means) stops log-det before $10^(-8)$ on NATOPS and Salinas (up
+  to 211 iterations), ALE on NATOPS (63), the fixed-rank Wasserstein mean
+  on PSD inputs (474), the masked means everywhere.
+- *Tolerance floor at $10^(-8)$.* The floor follows from rounding, not only
+  from the experiments. A matrix computed with backward-stable operations
+  (products, eigendecompositions) carries a perturbation $delta M$ with
+  $norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
+  and $c$ a modest constant. To first order,
+  since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
+  norm(delta M)_2$,
+  $ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
+    <= c sqrt(n) epsilon "cond"(M), $
+  and the bound is reached up to the constant when $delta M$ has a
+  component along the eigenvector of the smallest eigenvalue, which rounding
+  errors generally have. The error of a mean can thus be neither reached
+  nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
+  condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
+  floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
+  mean reaches $5 dot 10^(-7)$, a tenth of $epsilon dot "cond"$, while
+  slower iterations stall above it (@wasserstein, @coverage). With
+  condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
+  that stays above the floor with the margin of $"tol" \/ 10$ the protocol
+  needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 
 = Stopping strategies <strategies>
 
@@ -390,3 +412,39 @@ most means, its rounding floor being $epsilon dot "cond" approx 4 dot
   _Advanced Science_ 8(12), 2100707, 2021). About 6.8 kWh of it went to
   the 27 tasks that hung in `make_gaussian_blobs` before they were
   cancelled. The analysis, run on a laptop, is not counted.
+
+= Conclusion and recommendations <conclusion>
+
+A stopping rule for an iterative mean of SPD matrices should be unit-free
+and, for the affine-invariant means, affine-invariant. The step length
+$d_R (M_k, M_(k-1))$ meets both requirements, costs one generalised
+eigendecomposition per iteration, and is calibrated on every dataset for
+every SPD mean but Thompson's: it is the rule we recommend wherever a mean
+has no criterion of its own that does as well. Tolerances below $10^(-8)$
+fall under the rounding floor of most data. @tab-reco gives the rule for
+each mean. `maxiter` is the largest number of iterations a recommended rule
+needed, over all datasets, rounded up; the stops are located on a grid of
+ratio 1.5, so it is an upper bound.
+
+#figure(
+  table(
+    columns: (auto, 1fr, 1fr, auto, auto),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*mean*], [*pyRiemann today*], [*recommended criterion*], [*tol*], [*maxiter*]),
+    table.hline(stroke: 0.5pt),
+    [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
+    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M_k, M_(k-1))$], [$10^(-8)$], [250],
+    [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
+    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
+    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
+    [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
+    [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
+    [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], [keep],
+    [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
+    table.hline(),
+  ),
+  caption: [Recommended stopping rule of each mean.],
+) <tab-reco>
