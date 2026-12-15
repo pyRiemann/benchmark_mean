@@ -35,6 +35,8 @@
   ),
 )
 
+#show table: set par(justify: false)
+
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
 
@@ -123,7 +125,7 @@ Five facts support these verdicts:
   never stops in a third of the runs; only at scale 1 does it behave
   (`abs_update` rows of the tables of @results). Every recommended
   criterion is unit-free, and the affine-invariant ones do not depend on
-  the conditioning of the data either (@strategies).
+  the conditioning of the data either (@tab-criteria).
 - *The affine-invariant step is calibrated.* The step length
   $d_R (M_k, M_(k-1))$ never stops early at $"tol" >= 10^(-8)$, for any SPD
   mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95 % of the
@@ -161,29 +163,98 @@ Five facts support these verdicts:
   that stays above the floor with the margin of $"tol" \/ 10$ the protocol
   needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 
+= Means and distances <means>
+
+pyRiemann has eleven iterative means (@tab-means). Most minimise a weighted
+sum of squared distances or divergences to the matrices $X_i$; the others
+are the limit of a recursion. Their equivariances say which criteria can be
+independent of the data. A mean equivariant under congruence,
+$X_i |-> A X_i A^T$ with $A$ invertible, returns $A M A^T$ for the
+transformed matrices; started from the Euclidean mean, which is also
+equivariant, its iterates transform in the same way, and a criterion
+invariant under congruence then takes the same values whatever the scale
+and the conditioning of the data. We checked the equivariances numerically
+on random $4 times 4$ matrices: the deviations are below $10^(-13)$ in
+$d_R$ where @tab-means lists an equivariance, and between $10^(-2)$ and
+$10^(-1)$ where it does not.
+
+#figure(
+  text(size: 9pt, table(
+    columns: (auto, 2.3fr, 1.1fr, 1fr),
+    align: left,
+    stroke: none,
+    inset: (x: 3pt, y: 3pt),
+    table.hline(),
+    table.header([*mean*], [*definition*], [*equivariant under*], [*rule today*]),
+    table.hline(stroke: 0.5pt),
+    [`riemann`], [$arg min_M sum_i w_i d_R^2 (M, X_i)$,
+      $d_R (A, B) = norm(log(A^(-1/2) B A^(-1/2)))_F$],
+      [scaling, congruence, inversion], [$norm(J)_F$, $10^(-8)$, 50],
+    [`logdet`], [$arg min_M sum_i w_i d_S^2 (M, X_i)$,
+      $d_S^2 (A, B) = log det (A + B)/2 - 1/2 log det A B$],
+      [scaling, congruence, inversion], [abs. update, $10^(-4)$, 50],
+    [`power`], [fixed point of $M = sum_i w_i M \#_p X_i$, $p in [-1, 1]$,
+      $A \#_p B = A^(1/2) (A^(-1/2) B A^(-1/2))^p A^(1/2)$],
+      [scaling, congruence; inversion maps $p$ to $-p$], [residual, $10^(-9)$, 100],
+    [`wasserstein`], [$arg min_M sum_i w_i d_"BW"^2 (M, X_i)$,
+      $d_"BW"^2 (A, B) = tr A + tr B - 2 tr (A^(1/2) B A^(1/2))^(1/2)$;
+      PSD inputs, fixed rank with `rank`],
+      [scaling, orthogonal congruence], [$norm(J)_F$, $10^(-8)$, 50],
+    [`thompson`], [inductive mean: cyclic steps of size $1 \/ (k + 1)$ along
+      the geodesics of the Thompson metric],
+      [scaling, congruence], [abs. update, $10^(-6)$, 50],
+    [`ale`], [$B^(-1) exp(sum_i w_i log(B X_i B^T)) B^(-T)$, $B$ an
+      approximate joint diagonaliser of the $X_i$],
+      [scaling; congruence and inversion up to $10^(-6)$], [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
+    [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias, and
+      of Bini, Meini and Poloni, iterating on $K$ matrices],
+      [scaling, congruence, inversion], [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
+    [`cheap`], [cheap mean of Bini and Iannazzo, iterating on $K$ matrices],
+      [--], [rel. update, $10^(-7)$, 50],
+    [masked, NaN], [$arg min_M sum_i w_i d_R^2 (U_i^T M U_i, U_i^T X_i U_i)$,
+      $U_i$ semi-orthogonal masks of the observed channels],
+      [--], [descent direction, $10^(-8)$, 100],
+    table.hline(),
+  )),
+  caption: [Iterative means of pyRiemann. Scaling: $X_i |-> c X_i$;
+    congruence: $X_i |-> A X_i A^T$, $A$ invertible (orthogonal: $A$
+    orthogonal); inversion: $X_i |-> X_i^(-1)$. Rule today: criterion,
+    default `tol` and `maxiter`. --: not established here (the cheap mean
+    did not converge to $10^(-12)$ on the test matrices, the masked mean of
+    master breaks down).],
+) <tab-means>
+
 = Stopping strategies <strategies>
 
 With $M_k$ the iterate, $Y_i = M_k^(-1/2) X_i M_k^(-1/2)$ the whitened
 matrices and $M_"ref"$ the same mean run for 500 iterations, the benchmark
 records, at every iteration:
 
-#table(
-  columns: (auto, 1fr, auto),
-  stroke: none,
-  inset: (x: 4pt, y: 3pt),
-  table.hline(),
-  table.header([*criterion*], [*definition*], [*unit-free*]),
-  table.hline(stroke: 0.5pt),
-  [`abs_update`], [$norm(M_k - M_(k-1))_F$], [no],
-  [`rel_update`], [$norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$], [yes],
-  [`dist_update`], [step length $d_R (M_k, M_(k-1))$], [yes],
-  [`residual`], [residual of the mean's fixed-point equation, whitened (Riemann: $1/K sum_i log Y_i$; log-det: $2/K sum_i (I + Y_i)^(-1) - I$; power: $1/K sum_i Y_i^p - I$; Wasserstein: $1/K sum_i T_i - I$, $T_i$ the transport map)], [yes],
-  [`grad_riemann`], [$norm(1/K sum_i log Y_i)_F$, Riemannian gradient of the Karcher cost], [yes],
-  [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm(M_k^(1\/2))_F$], [yes],
-  [`cost_excess`], [$F(M_k) \/ F(M_"ref") - 1$, $F$ the mean squared distance], [yes],
-  [`dist_ref`], [true error $d_R (M_k, M_"ref")$ (relative BW distance on PSD inputs)], [yes],
-  table.hline(),
-)
+#figure(
+  table(
+    columns: (auto, 1fr, auto, auto),
+    align: (left, left, center, center),
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*criterion*], [*definition*], [*scale-inv.*], [*affine-inv.*]),
+    table.hline(stroke: 0.5pt),
+    [`abs_update`], [$norm(M_k - M_(k-1))_F$], [no], [no],
+    [`rel_update`], [$norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$], [yes], [no],
+    [`dist_update`], [step length $d_R (M_k, M_(k-1))$], [yes], [yes],
+    [`residual`], [residual of the mean's fixed-point equation, whitened (Riemann: $1/K sum_i log Y_i$; log-det: $2/K sum_i (I + Y_i)^(-1) - I$; power: $1/K sum_i Y_i^p - I$; Wasserstein: $1/K sum_i T_i - I$, $T_i$ the transport map)], [yes], [yes#super[a]],
+    [`grad_riemann`], [$norm(1/K sum_i log Y_i)_F$, Riemannian gradient of the Karcher cost], [yes], [yes],
+    [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm(M_k^(1\/2))_F$], [yes], [no],
+    [`cost_excess`], [$F(M_k) \/ F(M_"ref") - 1$, $F$ the mean squared distance], [yes], [as $F$],
+    [`dist_ref`], [true error $d_R (M_k, M_"ref")$ (relative BW distance on PSD inputs)], [yes], [yes#super[b]],
+    table.hline(),
+  ),
+  caption: [Criteria recorded by the benchmark. Scale-invariant: unchanged
+    when the matrices are multiplied by $c > 0$ (unit-free); affine-invariant:
+    unchanged under congruence, for a mean equivariant under congruence.
+    #super[a] Wasserstein: orthogonal congruences only. #super[b] PSD
+    inputs: orthogonal congruences only.],
+) <tab-criteria>
 
 The update criteria (`abs_update`, `rel_update`, `dist_update`) apply to
 every mean. The residuals and gradients vanish only at the mean they belong
