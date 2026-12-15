@@ -36,10 +36,37 @@
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
 
-// Table of one group, from data/headline.csv (reports/convergence_criteria.py)
+// Squares of the result tables: teal / vermilion, checked for colour-blind
+// readers (dataviz validator, worst pair Delta E 8.5)
+#let sq-fill = (
+  good: rgb("#127c74"),
+  fair: rgb("#86cfc6"),
+  some: rgb("#f5b088"),
+  poor: rgb("#c93d1a"),
+  empty: white,
+)
+#let sq(c) = box(width: 5pt, height: 5pt, baseline: -0.5pt, fill: sq-fill.at(c), stroke: 0.3pt + rgb("#8c8c8c"))
+#let families = ("Simulated", "RiemannianGaussian", "BNCI2014_001", "TEP", "BreizhCrops", "Salinas", "NATOPS")
+#let by-family = {
+  let d = (:)
+  for r in csv("data/summary.csv", row-type: dictionary) {
+    if r.psd == "False" { d.insert((r.mean, r.crit, r.tol, r.family).join("|"), r) }
+  }
+  d
+}
+// category of the stops of one mean, criterion and tolerance on one family
+#let category(r) = {
+  if r.runs == r.unmeasurable { return "empty" }
+  let pct(v) = if v in ("", "nan") { 0 } else { float(v) }
+  let never = pct(r.never_pct)
+  let early = pct(r.early_pct)
+  if calc.max(never, early) >= 10 { "poor" } else if never > 0 or early > 0 { "some" } else if float(r.err_over_tol_max) <= 1 { "good" } else { "fair" }
+}
+
+// Table of one group, from data/headline.csv and data/summary.csv
+// (reports/convergence_criteria.py)
 #let crit-table(group) = {
   let rows = csv("data/headline.csv").slice(1).filter(r => r.at(0) == group)
-  let num(v) = if v in ("-", "nan", "") { none } else { float(v) }
   let fmt(v) = v.replace(regex("e\+0*"), "e").replace(regex("e-0*"), "e-")
   let cells = ()
   let prev = none
@@ -51,26 +78,25 @@
     let parts = r.at(1).split(" ")
     cells.push(if j < parts.len() { raw(parts.at(j)) } else { [] })
     cells.push(raw(r.at(2)))
-    for (i, v) in r.slice(3).enumerate() {
-      let x = num(v)
-      // never and early are percentages, p95 is error / tol
-      let worse = x != none and (if calc.rem(i, 3) < 2 { x >= 10 } else { x >= 10 })
-      cells.push(if worse { text(fill: bad, weight: "bold", fmt(v)) } else { fmt(v) })
+    for (i, tol) in ("0.0001", "1e-06", "1e-08").enumerate() {
+      let squares = families.map(f => {
+        let s = by-family.at((r.at(1), r.at(2), tol, f).join("|"), default: none)
+        if s == none { h(5pt) } else { sq(category(s)) }
+      })
+      let p95 = r.at(5 + 3 * i)
+      let worse = p95 not in ("-", "nan", "") and float(p95) >= 10
+      let num = if p95 == "-" { [–] } else if worse { text(fill: bad, weight: "bold", fmt(p95)) } else { fmt(p95) }
+      cells.push(box(stack(dir: ltr, spacing: 1pt, ..squares)) + h(3pt) + box(width: 2.1em, align(right, num)))
     }
   }
   table(
-    columns: (auto, auto) + (1fr,) * 9,
-    align: (left, left) + (right,) * 9,
+    columns: (auto, auto) + (1fr,) * 3,
+    align: (left, left) + (right,) * 3,
     stroke: none,
     inset: (x: 4pt, y: 2.5pt),
     table.hline(),
     table.header(
-      table.cell(rowspan: 2)[*mean*],
-      table.cell(rowspan: 2)[*criterion*],
-      table.cell(colspan: 3, align: center)[$"tol" = 10^(-4)$],
-      table.cell(colspan: 3, align: center)[$10^(-6)$],
-      table.cell(colspan: 3, align: center)[$10^(-8)$],
-      ..([never], [early], [p95]) * 3,
+      [*mean*], [*criterion*], [$"tol" = 10^(-4)$], [$10^(-6)$], [$10^(-8)$],
     ),
     table.hline(stroke: 0.5pt),
     ..cells,
@@ -321,9 +347,13 @@ not a usable rule.
   ],
 ) <algo-eval>
 
-The tables pool every dataset (SPD inputs). Bold red cells: 10~% of the runs
-or more never stop or stop early, or the 95th percentile of error / tol is
-10 or more.
+In the tables of @results (SPD inputs), each cell has one square per
+dataset family, in the order of @tab-datasets without the Masked family,
+then the 95th percentile of error / tol over all the datasets, in bold red
+when it is 10 or more. #sq("good") every measurable run stops, below
+`tol`; #sq("fair") every run stops, none early; #sq("some") some runs
+never stop or stop early; #sq("poor") 10~% of the runs or more never stop
+or stop early; #sq("empty") no measurable run.
 
 = Datasets <datasets>
 
@@ -442,7 +472,7 @@ the same figure for every mean and criterion of the tables.
 #figure(
   placement: auto,
   crit-table("riemann"),
-  caption: [Stops of each criterion for the Riemann, log-det and power means, all datasets pooled (SPD inputs): runs that never stop and that stop early (%), and 95th percentile of error / tol (@protocol).],
+  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Squares, one per dataset family: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of error / tol over all the datasets (@protocol).],
 ) <tab-riemann>
 
 The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
