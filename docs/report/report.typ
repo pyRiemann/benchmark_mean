@@ -1,13 +1,39 @@
 // Stopping criteria of pyRiemann's iterative means: report of the benchmark.
 // Build: typst compile docs/report/report.typ (tables and figures come from
-// `uv run python -m reports.convergence_criteria <merged results>`).
+// `uv run python -m reports.convergence_criteria <merged results>` and
+// `reports/dataset_figure.py`).
 
-#set document(title: "When to stop pyRiemann's iterative means")
-#set page(paper: "a4", margin: (x: 2cm, y: 2.2cm), numbering: "1")
-#set text(size: 10pt)
-#set par(justify: true)
-#set heading(numbering: "1.")
-#show link: underline
+#import "@preview/bloated-neurips:0.8.0": appendix, neurips2026
+#import "@preview/lovelace:0.3.1": pseudocode-list
+
+#show: neurips2026.with(
+  title: [When to stop pyRiemann's iterative means],
+  authors: (
+    ((name: "Sylvain Chevallier", affl: "ups"),),
+    (ups: (institution: "Université Paris-Saclay", country: "France")),
+  ),
+  keywords: ("SPD matrices", "Riemannian mean", "stopping criterion", "benchmark"),
+  abstract: [
+    Every iterative mean of pyRiemann stops when a criterion falls below a
+    tolerance `tol`, or after `maxiter` iterations. We benchmark six stopping
+    criteria on the trajectories of eleven iterative means, on simulated
+    matrices and on six real datasets (EEG, industrial process, satellite
+    and hyperspectral images, motion capture), with up to 873 runs per mean.
+    Criteria with a unit fail when the data are rescaled. The affine-invariant
+    step length $d_R (M_k, M_(k-1))$ is calibrated for every SPD mean but
+    Thompson's, while the relative update in Frobenius norm stops early on
+    ill-conditioned data. Rounding bounds the reachable error at about
+    $epsilon dot "cond"(M)$, which makes $10^(-8)$ the smallest tolerance
+    to use on most data. We give a criterion, a tolerance and a maximum
+    number of iterations for each mean.
+  ],
+  accepted: none,
+  aux: (
+    get-notice: _ => [Technical report of the benchmark
+      #link("https://github.com/pyRiemann/benchmark_mean")[`pyRiemann/benchmark_mean`]
+      (pyRiemann \#429, \#534), December 2026.],
+  ),
+)
 
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
@@ -49,16 +75,6 @@
     table.hline(),
   )
 }
-
-#align(center)[
-  #text(size: 16pt, weight: "bold")[When to stop pyRiemann's iterative means]
-
-  Stopping criteria and default tolerances, from the benchmark
-  #link("https://github.com/pyRiemann/benchmark_mean")[`pyRiemann/benchmark_mean`]
-  (pyRiemann \#429, \#534)
-
-  December 2026
-]
 
 #block(fill: rgb("#fff3e0"), inset: 8pt, radius: 3pt, width: 100%)[
   *Draft for review.* All datasets are in (7 families, up to 873 SPD runs
