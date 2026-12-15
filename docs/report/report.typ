@@ -7,25 +7,22 @@
 #import "@preview/lovelace:0.3.1": pseudocode-list
 
 #show: neurips2026.with(
-  title: [When to stop pyRiemann's iterative means],
-  authors: (
-    ((name: "Sylvain Chevallier", affl: "ups"),),
-    (ups: (institution: "Université Paris-Saclay", country: "France")),
-  ),
+  title: [Revisiting the stopping criteria of iterative means],
+  authors: (((name: "pyRiemann", affl: ()),), (:)),
   keywords: ("SPD matrices", "Riemannian mean", "stopping criterion", "benchmark"),
   abstract: [
     Every iterative mean of pyRiemann stops when a criterion falls below a
-    tolerance `tol`, or after `maxiter` iterations. We benchmark six stopping
-    criteria on the trajectories of eleven iterative means, on simulated
+    tolerance `tol`, or after `maxiter` iterations. The objective is to find,
+    for each mean, a criterion that ensures fast and accurate convergence:
+    a stop as soon as the error falls below `tol`, and not before, whatever
+    the scale and the conditioning of the data. Six stopping criteria are
+    benchmarked on the trajectories of eleven iterative means, on simulated
     matrices and on six application datasets (EEG, a simulated industrial
-    process, satellite time series, a hyperspectral image, motion capture), with up to 873 runs per mean.
-    Criteria with a unit fail when the data are rescaled. The affine-invariant
-    step length $d_R (M_k, M_(k-1))$ is calibrated for every SPD mean but
-    Thompson's, while the relative update in Frobenius norm stops early on
-    ill-conditioned data. Rounding bounds the reachable error at about
-    $epsilon dot "cond"(M)$, which makes $10^(-8)$ the smallest tolerance
-    to use on most data. We give a criterion, a tolerance and a maximum
-    number of iterations for each mean.
+    process, satellite time series, a hyperspectral image, motion capture),
+    with up to 873 runs per mean. Rounding bounds the reachable error at
+    about $epsilon dot "cond"(M)$, which makes $10^(-8)$ the smallest
+    tolerance to use on most data. A criterion, a tolerance and a maximum
+    number of iterations are recommended for each mean.
   ],
   accepted: none,
   aux: (
@@ -179,8 +176,8 @@ $X_i |-> A X_i A^T$ with $A$ invertible, returns $A M A^T$ for the
 transformed matrices; started from the Euclidean mean, which is also
 equivariant, its iterates transform in the same way, and a criterion
 invariant under congruence then takes the same values whatever the scale
-and the conditioning of the data. We checked the equivariances numerically
-on random $4 times 4$ matrices: the deviations are below $10^(-13)$ in
+and the conditioning of the data. The equivariances were checked
+numerically on random $4 times 4$ matrices: the deviations are below $10^(-13)$ in
 $d_R$ where @tab-means lists an equivariance (ALE aside, its joint
 diagonaliser being approximate), and between $10^(-2)$ and
 $10^(-1)$ where it does not.
@@ -616,7 +613,7 @@ A stopping rule for an iterative mean of SPD matrices should be unit-free
 and, for the affine-invariant means, affine-invariant. The step length
 $d_R (M_k, M_(k-1))$ meets both requirements, costs one generalised
 eigendecomposition per iteration, and is calibrated on every dataset for
-every SPD mean but Thompson's: it is the rule we recommend wherever a mean
+every SPD mean but Thompson's: it is the recommended rule wherever a mean
 has no criterion of its own that does as well. Smaller tolerances
 leave no margin above the rounding floor of ill-conditioned data. @tab-reco gives the rule for
 each mean. For the rules that change, `maxiter` is the largest number of iterations
