@@ -176,24 +176,24 @@ def summarize(st):
 
 
 def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
-    """Wide table of the report, pooled over datasets, SPD inputs: for each
-    mean and criterion of its group (plus ``abs_update``), the share of runs
-    that never stop, that stop early, and the 95th percentile of
-    error / tol, at each tolerance. Cells are strings, "-" when no run is
-    measurable."""
+    """Wide table of the report, pooled over datasets: for each mean and
+    criterion of its group (plus ``abs_update``), the share of runs that
+    never stop, that stop early, and the 95th percentile of error / tol, at
+    each tolerance. SPD inputs, or PSD inputs for the means run on PSD inputs
+    only (``wasserstein_rank rank=data``). Cells are strings, "-" when no
+    run is measurable."""
     s = summary.reset_index()
-    s = s[(s["family"] == "all") & ~s["psd"]].set_index(
-        ["mean", "crit", "tol"]
-    )
+    s = s[s["family"] == "all"].set_index(["mean", "psd", "crit", "tol"])
     rows = []
     for group, (means, crits) in GROUPS.items():
         for mean in means:
+            psd = (mean, False, "abs_update", tols[0]) not in s.index
             for crit in dict.fromkeys((*crits, "abs_update")):
-                if (mean, crit, tols[0]) not in s.index:
+                if (mean, psd, crit, tols[0]) not in s.index:
                     continue
-                row = {"group": group, "mean": mean, "crit": crit}
+                row = {"group": group, "mean": mean, "psd": psd, "crit": crit}
                 for tol in tols:
-                    r = s.loc[(mean, crit, tol)]
+                    r = s.loc[(mean, psd, crit, tol)]
                     ok = r["runs"] > r["unmeasurable"]
                     row[f"never {tol:.0e}"] = (
                         f"{r['never_pct']:.0f}" if ok else "-"

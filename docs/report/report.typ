@@ -73,7 +73,7 @@
 #let by-family = {
   let d = (:)
   for r in csv("data/summary.csv", row-type: dictionary) {
-    if r.psd == "False" { d.insert((r.mean, r.crit, r.tol, r.family).join("|"), r) }
+    d.insert((r.mean, r.psd, r.crit, r.tol, r.family).join("|"), r)
   }
   d
 }
@@ -89,27 +89,29 @@
 // Table of one group, from data/headline.csv and data/summary.csv
 // (reports/convergence_criteria.py)
 #let crit-table(group) = {
-  let rows = csv("data/headline.csv").slice(1).filter(r => r.at(0) == group)
+  let rows = csv("data/headline.csv", row-type: dictionary).filter(r => r.group == group)
   let fmt(v) = v.replace(regex("e\+0*"), "e").replace(regex("e-0*"), "e-")
   let cells = ()
   let prev = none
   let j = 0
   for r in rows {
-    // a mean's name on its first row, its parameters on the next ones
-    if r.at(1) != prev and prev != none {
+    // a mean's name on its first row, its parameters and the PSD inputs on
+    // the next ones
+    let key = r.mean + "|" + r.psd
+    if key != prev and prev != none {
       cells.push(table.hline(stroke: 0.4pt + rgb("#b0b0b0")))
     }
-    j = if r.at(1) == prev { j + 1 } else { 0 }
-    prev = r.at(1)
-    let parts = r.at(1).split(" ")
-    cells.push(if j < parts.len() { raw(parts.at(j)) } else { [] })
-    cells.push(raw(r.at(2)))
-    for (i, tol) in ("0.0001", "1e-06", "1e-08").enumerate() {
+    j = if key == prev { j + 1 } else { 0 }
+    prev = key
+    let parts = r.mean.split(" ").map(raw) + if r.psd == "True" { ([PSD inputs],) } else { () }
+    cells.push(if j < parts.len() { parts.at(j) } else { [] })
+    cells.push(raw(r.crit))
+    for (tol, col) in (("0.0001", "1e-04"), ("1e-06", "1e-06"), ("1e-08", "1e-08")) {
       let squares = families.map(f => {
-        let s = by-family.at((r.at(1), r.at(2), tol, f).join("|"), default: none)
+        let s = by-family.at((r.mean, r.psd, r.crit, tol, f).join("|"), default: none)
         if s == none { h(6pt) } else { mk(f, c: category(s)) }
       })
-      let p95 = r.at(5 + 3 * i)
+      let p95 = r.at("p95 " + col)
       let worse = p95 not in ("-", "nan", "") and float(p95) >= 10
       let num = if p95 == "-" { [–] } else if worse { text(fill: bad, weight: "bold", fmt(p95)) } else { fmt(p95) }
       cells.push(box(stack(dir: ltr, spacing: 0.5pt, ..squares)) + h(2pt) + box(width: 2.8em, align(right, num)))
