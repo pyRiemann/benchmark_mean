@@ -347,6 +347,16 @@ not a usable rule.
 
 = Evaluation of criteria <protocol>
 
+The reference $M_"ref"$ of a run is computed once, with the same function
+of pyRiemann on the same inputs, with the same parameters and starting
+point, but with `tol = 0` and `maxiter = 500` (20000 for the masked means,
+which converge slowly). The iteration being deterministic, $M_"ref"$ is the
+500th iterate of the very sequence whose iterates $M_k$ are evaluated.
+After a breakdown (an iterate not finite, or not positive definite on SPD
+inputs), the reference is the last valid iterate. The error
+$e_k = d_R (M_k, M_"ref")$ is thus the distance to where the iteration
+stands after 500 steps, which stands for its limit.
+
 Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
 geometrically with ratio 1.5 (1, 2, 3, 4, 6, 9, 13, 19, ...), three times
 per dataset configuration. For a criterion $c$ and a tolerance $"tol"$, the
