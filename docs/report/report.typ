@@ -499,7 +499,10 @@ The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
 the error below $0.5 dot "tol"$ for 95~% of the runs at $10^(-8)$ (at most
 $1.2 dot "tol"$), after at most 28 iterations; the residual of the power
 mean (what `mean_power` uses, up to $sqrt(n)$) below $1.3 dot "tol"$ (at
-most $1.9 dot "tol"$). Both are kept. The step length is safe for the two
+most $1.9 dot "tol"$). On NATOPS, the Riemannian gradient never falls
+below `tol` in 2 of the 18 runs at $10^(-4)$ and $10^(-6)$, and in 9 at
+$10^(-8)$, while the error does: the mean is then returned after `maxiter`
+iterations, with a warning. Both are kept. The step length is safe for the two
 means too, but stops later (up to 211 iterations for the Riemannian mean on
 NATOPS).
 
