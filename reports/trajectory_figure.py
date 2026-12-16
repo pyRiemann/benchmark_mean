@@ -2,29 +2,32 @@
 
     python -m reports.trajectory_figure docs/report/trajectory.png
 
-The log-det mean of one configuration of the Simulated grid (seed 0) is run
-with ``tol=0`` for k iterations, k on the grid of the benchmark, as in
-Algorithm 2 of the report. Left: the inputs, the iterates and the reference
-mean, embedded by the Riemannian t-SNE of pyRiemann into 2 x 2 SPD matrices
-(de Surrel et al., TMLR 2025), drawn in 3D, with a zoom on the iterates. Right: the error and the criteria
-of two rules along the iterations. A few seconds on a laptop.
+The log-det mean of 500 SPD matrices of size 2 x 2 from the Simulated
+generator (seed 0) is run with ``tol=0`` for k iterations, k on the grid of
+the benchmark, as in Algorithm 2 of the report. Left: the inputs, the
+iterates and the reference mean in the SPD cone, drawn exactly (a 2 x 2
+symmetric matrix has three coordinates, no embedding is needed). Right: the
+error and the criteria of two rules along the iterations. One second on a
+laptop.
 """
 
 import argparse
 import warnings
 
 import numpy as np
-from pyriemann.embedding import TSNE
 from pyriemann.geometry.distance import distance_riemann
 from pyriemann.geometry.mean import mean_logdet
 
 from reports.dataset_figure import get_data
 
+# 2 x 2 matrices, to draw them without embedding; condition 1 centres the
+# cloud on the axis of the cone (the log-det mean is affine-equivariant, so
+# the trajectory and the error do not depend on scale and cond)
 CONFIG = {
-    "n_matrices": 20,
-    "n_channels": 4,
+    "n_matrices": 500,
+    "n_channels": 2,
     "scale": 1e-12,
-    "cond": 1e2,
+    "cond": 1.0,
     "sigma": 1.0,
     "kernel": "none",
 }
@@ -54,6 +57,20 @@ def trajectory(X):
     return M, M_ref, err, {c: np.array(v) for c, v in crit.items()}
 
 
+def cone(A):
+    """Coordinates of 2 x 2 symmetric matrices in which the SPD cone is the
+    circular cone z > sqrt(x^2 + y^2): ((a11 - a22) / 2, a12, (a11 + a22) / 2).
+    """
+    return np.stack(
+        [
+            (A[..., 0, 0] - A[..., 1, 1]) / 2,
+            A[..., 0, 1],
+            (A[..., 0, 0] + A[..., 1, 1]) / 2,
+        ],
+        axis=-1,
+    )
+
+
 def sci(x):
     """x as 0.3 or 8\\cdot 10^{3}, in mathtext."""
     if 1e-2 <= x < 1e2:
@@ -76,14 +93,10 @@ def plot(out):
     for (label, _, tol, _), i in zip(RULES, stops):
         print(f"{label}: k* = {GRID[i]}, error / tol = {err[i] / tol:.3g}")
 
-    # embed inputs, iterates and reference together
-    ks = [0, *GRID]
-    pts = np.concatenate([X, np.stack([M[k] for k in ks]), M_ref[None]])
-    # default perplexity, as in the paper; a small one scrambles the path
-    Y = TSNE(n_components=2, max_iter=1000, random_state=0).fit_transform(pts)
-    Y = np.stack([Y[:, 0, 0], Y[:, 0, 1], Y[:, 1, 1]], axis=1)
-    n = len(X)
-    Yx, Yk, Yref = Y[:n], Y[n:-1], Y[-1]
+    # unit trace of the reference: the drawing does not depend on the scale
+    t = np.trace(M_ref)
+    Yx, Yref = cone(X / t), cone(M_ref / t)
+    Yk = cone(np.stack([M[k] for k in (0, *GRID)]) / t)
 
     plt.rcParams.update(
         {
@@ -96,67 +109,88 @@ def plot(out):
             "axes.titlecolor": INK,
         }
     )
-    fig = plt.figure(figsize=(5.5, 2.5))
+    fig = plt.figure(figsize=(5.5, 2.6))
     gs = fig.add_gridspec(
         1,
-        4,
-        width_ratios=(1, 1, 0.18, 1.3),
+        3,
+        width_ratios=(1.2, 0.08, 1.3),
         left=0.0,
         right=0.98,
         bottom=0.27,
         top=0.92,
         wspace=0.05,
     )
-    col_abs, col_dist = RULES[0][3], RULES[1][3]
-    for j, title in enumerate(
-        ("(a) Riemannian t-SNE", "(b) zoom on the iterates")
-    ):
-        ax = fig.add_subplot(gs[j], projection="3d")
-        ax.computed_zorder = False
-        if j == 0:
-            ax.scatter(*Yx.T, s=8, color=OTHER, depthshade=False)
-        ax.plot(*Yk.T, color=INK2, lw=0.8, marker="o", ms=2)
-        for (_, _, _, col), i in zip(RULES, stops):
-            ax.scatter(
-                *Yk[1 + i],
-                s=30,
-                color=col,
-                edgecolor="white",
-                linewidth=0.8,
-                depthshade=False,
-                zorder=5,
-            )
-        ax.scatter(
-            *Yref, s=50, marker="*", color=INK, depthshade=False, zorder=6
-        )
-        ax.set_title(title, pad=0)
-        ax.grid(False)
-        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-            axis.set_ticklabels([])
-            axis.pane.set_facecolor("white")
-            axis.pane.set_edgecolor("#e7e7e7")
+    col_abs = RULES[0][3]
+    col_dist = RULES[1][3]
+    ax = fig.add_subplot(gs[0], projection="3d")
+    ax.computed_zorder = False
+    # the cone up to the 90th percentile of the trace, inputs inside it
+    zmax = np.quantile(Yx[:, 2], 0.9)
+    a, h = np.meshgrid(np.linspace(0, 2 * np.pi, 61), np.linspace(0, zmax, 9))
+    ax.plot_wireframe(
+        h * np.cos(a),
+        h * np.sin(a),
+        h,
+        color="#d4d4d4",
+        lw=0.3,
+        rstride=1,
+        cstride=4,
+    )
+    inside = Yx[:, 2] <= zmax
+    ax.scatter(
+        *Yx[inside].T, s=4, color=OTHER, alpha=0.35, lw=0, depthshade=False
+    )
+    ax.plot(*Yk.T, color=INK2, lw=0.8, marker="o", ms=2, zorder=4)
     # the error of a stop is its distance to the reference
     ax.plot(
-        *np.stack([Yk[1 + stops[0]], Yref]).T, color=col_abs, lw=0.8, ls="--"
+        *np.stack([Yk[1 + stops[0]], Yref]).T,
+        color=col_abs,
+        lw=0.8,
+        ls="--",
+        zorder=4,
+    )
+    ax.scatter(
+        *Yk[1 + stops[0]],
+        s=30,
+        color=col_abs,
+        edgecolor="white",
+        linewidth=0.8,
+        depthshade=False,
+        zorder=5,
+    )
+    ax.scatter(*Yref, s=40, marker="*", color=INK, depthshade=False, zorder=6)
+    # the second stop is at the reference to the eye: a ring around it
+    ax.scatter(
+        *Yk[1 + stops[1]],
+        s=110,
+        facecolor="none",
+        edgecolor=col_dist,
+        linewidth=1.0,
+        depthshade=False,
+        zorder=7,
+    )
+    ax.text(*Yk[0], "  $M_0$", fontsize=6, color=INK, ha="left")
+    ax.text(
+        *Yref, "$M_\\mathrm{ref}$      ", fontsize=6, color=INK, ha="right"
     )
     ax.text(
         *(Yk[1 + stops[0]] + Yref) / 2,
         r"  $e_{k^*}$",
         fontsize=6,
         color=INK,
-        va="top",
+        ha="left",
     )
-    ax.text(*Yk[0], "$M_0$  ", fontsize=6, color=INK, ha="right")
-    ax.text(
-        *Yref,
-        "$M_\\mathrm{ref}$\n",
-        fontsize=6,
-        color=INK,
-        ha="right",
-        va="bottom",
-    )
+    ax.set_title("(a) iterates in the SPD cone", pad=0)
+    ax.view_init(elev=12, azim=-60)
+    ax.set(xlim=(-zmax, zmax), ylim=(-zmax, zmax), zlim=(0, zmax))
+    ax.set_box_aspect((1, 1, 1), zoom=1.25)
+    ax.grid(False)
+    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+        axis.set_ticks([])
+        axis.pane.set_facecolor("white")
+        axis.pane.set_edgecolor("#e7e7e7")
 
-    ax = fig.add_subplot(gs[3])
+    ax = fig.add_subplot(gs[2])
     ax.semilogy(GRID, err, color=INK, lw=1.2, marker="o", ms=2.5)
     for (_, c, tol, col), i in zip(RULES, stops):
         ax.semilogy(
@@ -204,7 +238,7 @@ def plot(out):
     )
     ax.set_ylim(1e-25, 1e4)
     ax.set_xlabel("iteration $k$")
-    ax.set_title("(c) error and criteria", pad=3)
+    ax.set_title("(b) error and criteria", pad=3)
     ax.grid(axis="y", color="#e7e7e7", lw=0.5)
 
     from matplotlib.lines import Line2D

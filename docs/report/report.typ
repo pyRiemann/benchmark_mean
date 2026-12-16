@@ -145,21 +145,21 @@ iterations recommended for each mean are in @conclusion.
 #figure(
   placement: auto,
   image("trajectory.png", width: 100%),
-  caption: [The protocol on the log-det mean of one configuration of the
-    Simulated grid (20 matrices $4 times 4$, scale $10^(-12)$, condition
-    number $10^2$, seed 0). The mean is run with `tol = 0` for $k$
-    iterations, $k$ on the grid of @algo-eval, and for 500 iterations for the
-    reference $M_"ref"$. (a) Inputs, iterates and $M_"ref"$, embedded together
-    by the Riemannian t-SNE of pyRiemann (`pyriemann.embedding.TSNE`, de
-    Surrel et al., TMLR 2025) into $2 times 2$ SPD matrices, drawn in 3D;
-    t-SNE keeps the neighbourhoods, not the distances. (b) The iterates
-    alone, in the same embedding. (c) The error and the criteria of two rules
-    at each $k$ of the grid. The current rule of `mean_logdet`, the absolute
-    update with $"tol" = 10^(-4)$, stops at $k^* = 1$ with an error
-    $8 dot 10^3$ times `tol`: on data scaled by $10^(-12)$, its criterion is
-    below `tol` from the first iteration. The step length with
-    $"tol" = 10^(-8)$ stops at $k^* = 42$ with an error $0.3 dot "tol"$,
-    whatever the scale; its stop lies on $M_"ref"$ in (a) and (b).],
+  caption: [The protocol on the log-det mean of 500 SPD matrices of size
+    $2 times 2$ from the Simulated generator (scale $10^(-12)$, condition
+    number 1, seed 0). The mean is run with `tol = 0` for $k$ iterations, $k$
+    on the grid of @algo-eval, and for 500 iterations for the reference
+    $M_"ref"$. (a) Inputs (in gray), iterates and $M_"ref"$ in the SPD cone,
+    in the coordinates $((a_11 - a_22) \/ 2, a_12, (a_11 + a_22) \/ 2)$ of a
+    $2 times 2$ symmetric matrix, where the cone $a_11 a_22 > a_12^2$ is
+    circular; drawn up to the 90th percentile of the trace. (b) The error
+    and the criteria of two rules at each $k$ of the grid. The current rule
+    of `mean_logdet`, the absolute update with $"tol" = 10^(-4)$, stops at
+    $k^* = 1$ with an error $7 dot 10^3$ times `tol`: on data scaled by
+    $10^(-12)$, its criterion is below `tol` from the first iteration. The
+    step length with $"tol" = 10^(-8)$ stops at $k^* = 42$ with an error
+    $0.3 dot "tol"$, whatever the scale; in (a), its stop (ring) lies on
+    $M_"ref"$.],
 ) <fig-trajectory>
 
 #figure(
