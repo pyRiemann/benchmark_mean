@@ -7,13 +7,25 @@ choosing a common criterion (step 3).
 
 ## Principle: record trajectories, choose the stopping rule afterwards
 
-Every solver calls the pyRiemann function with `tol=0` and `maxiter=k`,
-`k` being chosen by benchopt (`sampling_strategy = "iteration"`, run from
-scratch for each `k`). The objective evaluates several candidate criteria on
-each iterate `M_k`, together with the true error. For any criterion `c` and
+Every solver runs the pyRiemann function once, with `tol=0` and
+`maxiter=ref_maxiter` (500, 20000 for the masked means), and records every
+iterate with the `callback` argument of the means (branch
+`feature/mean-callback` of the fork sylvchev/pyRiemann, not proposed
+upstream): the iterate `M_k` is the mean returned with `maxiter=k`, and a run
+that returns early ends with its last iterate repeated, as the mean returns
+it for any larger `maxiter`. benchopt then evaluates every iterate
+(`sampling_strategy = "callback"`, `get_next(k) = k + 1`), up to the
+reference. The objective evaluates several candidate criteria on each
+iterate `M_k`, together with the true error. For any criterion `c` and
 tolerance `tol`, the stopping iteration is the first `k` with `c(M_k) <= tol`,
 and its quality is the true error at that `k`. One run thus answers for all
 criteria and tolerances; there is no need to sweep `tol`.
+
+The criteria are computed on the symmetric parts of the iterates: the means
+that invert with `solve` (log-det, power with `p > 0`, Wasserstein) return
+slightly non-symmetric matrices, and `distance_riemann` reads one triangle
+of them. `asym`, `|| M - (M + M^T) / 2 ||_F / || M ||_F`, records the part
+removed.
 
 With `tol=0`, all these algorithms are scale-equivariant in exact arithmetic
 (`M_k(cX) = c M_k(X)`), so the scale factor only shows which criteria are
@@ -222,28 +234,29 @@ of `J` (8e-6 there).
 A mean breaks down when pyRiemann raises on a matrix that is not positive
 definite (`ValueError` or `LinAlgError`), when it returns a non-finite
 matrix, or, on SPD inputs, a matrix that is not numerically positive
-definite (`lambda_min <= n eps lambda_max`). The solver returns NaN, and the criteria
-are NaN but `min_eig`. benchopt drops a run whose monitored value is NaN
-(status "diverged"), so the objective monitors `monitor`, which is 0 after
-a breakdown: the run stops after `patience` evaluations and keeps its
-trajectory. When the reference breaks down, `M_ref` is the last valid
-iterate, found by bisection on `maxiter` (`ref_iter < ref_maxiter`), and
-`dist_ref` is a distance to that iterate, not an error.
+definite (`lambda_min <= n eps lambda_max`). The trajectory ends at the
+first iterate that breaks down (NaN when pyRiemann raises), whose criteria
+are NaN but `min_eig` and `asym`. benchopt drops a run whose monitored value
+is NaN (status "diverged"), so the objective monitors `monitor`, which is 0
+after a breakdown. `M_ref` is then the last valid iterate
+(`ref_iter < ref_maxiter`), and `dist_ref` is a distance to that iterate,
+not an error.
 
 ## Solvers
 
 One file per mean in `solvers/`, the file name being the key of
 `pyriemann.geometry.mean.mean_functions` (attribute `mean` otherwise).
-They share `benchmark_utils/solver.py`: run the mean with `maxiter=k`,
-silence the "Convergence not reached" warning, compute `M_ref` once in
-`set_objective`, and skip the datasets whose `kernel` is not in their
+They share `benchmark_utils/solver.py`: record the iterates of one run in
+`set_objective`, its last valid iterate being `M_ref`, replay them in `run`,
+silence the "Convergence not reached" warning, and skip the datasets whose `kernel` is not in their
 attribute `kernels` (only `none` by default: SPD inputs).
 
 - `riemann`, `logdet`, `wasserstein`, `thompson`, `ale`, `cheap`;
 - `power` with `p` in {-0.5, 0.5} (`p = 0` is `mean_riemann`);
 - `alm` runs only for `n_matrices <= 4`: it forwards `tol` and `maxiter` to its
-  recursion, so with `tol=0` the cost grows as `k^(n_matrices - 2)`; its
-  reference uses its defaults (`tol=1e-14`, `maxiter=100`);
+  recursion, so with `tol=0` the cost grows as `k^(n_matrices - 2)`; its run
+  uses its defaults (`tol=1e-14`, `maxiter=100`), so that its inner means
+  are accurate to `1e-14`, and its trajectory ends where it stops;
 - `bmp` runs only for `n_matrices <= 6` (factorial cost of the recursion);
 - `wasserstein` (inductive, full rank) needs `M^{-1/2}`: it skips common
   kernels, whose mean is singular from its initialization (the arithmetic

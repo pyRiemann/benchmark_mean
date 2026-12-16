@@ -1,6 +1,5 @@
 import numpy as np
 from benchopt import BaseObjective
-from benchopt.stopping_criterion import SufficientProgressCriterion
 
 from benchmark_utils.criteria import criteria
 
@@ -9,11 +8,6 @@ class Objective(BaseObjective):
     name = "Iterative mean of SPD matrices"
     url = "https://github.com/pyRiemann/benchmark_mean"
     min_benchopt_version = "1.11"
-
-    # dist_ref falls to ~1e-15 for convergent means: stop on its plateau
-    stopping_criterion = SufficientProgressCriterion(
-        eps=1e-14, patience=5, key_to_monitor="monitor"
-    )
 
     def set_data(self, X, masks=None):
         self.X, self.masks = X, masks
@@ -28,7 +22,7 @@ class Objective(BaseObjective):
             mean, self.X, M, M_prev, M_ref, self.spd, self.masks, **params
         )
         # benchopt drops the runs whose monitored value is NaN ("diverged"):
-        # monitor 0 after a breakdown to keep them, and stop on the plateau
+        # monitor 0 after a breakdown to keep them
         monitor = crit["dist_ref"] if np.isfinite(crit["dist_ref"]) else 0.0
         return {**crit, "ref_iter": ref_iter, "monitor": monitor}
 

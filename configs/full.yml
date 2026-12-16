@@ -2,7 +2,7 @@
 # uv run benchopt run . --config configs/full.yml
 # Covariances are cached in $BENCHMARK_MEAN_CACHE (default ~/.cache/benchmark_mean).
 n-repetitions: 3
-max-runs: 30
+max-runs: 20001  # one evaluation per iterate, whole trajectories
 timeout: 1h
 
 dataset:

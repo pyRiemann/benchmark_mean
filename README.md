@@ -8,10 +8,10 @@ Wasserstein, Thompson, power, ALE, ALM, BMP, cheap, masked) across numbers
 of matrices, dimensions, conditionings and scale factors, on SPD and PSD
 inputs, simulated and real EEG covariances
 ([pyRiemann#429](https://github.com/pyRiemann/pyRiemann/issues/429)).
-Each mean runs with `tol=0` for a number of iterations chosen by
-[benchopt](https://benchopt.github.io), and the objective records several
-candidate criteria and the distance to a reference mean along the
-iterations. See [docs/design.md](docs/design.md).
+Each mean runs once with `tol=0`, its iterates being recorded by the
+`callback` argument of a branch of pyRiemann (below), and
+[benchopt](https://benchopt.github.io) evaluates several candidate criteria
+and the distance to a reference mean at every iteration. See [docs/design.md](docs/design.md).
 
 [docs/convergence-all-iterates.md](docs/convergence-all-iterates.md)
 compares stopping criteria on all iterates of `mean_alm`, `mean_bmp` and
@@ -55,6 +55,11 @@ uv run benchopt run . -s riemann -s logdet \
     -d "Simulated[n_matrices=20,n_channels=16,scale=[1e-12,1.0]]" -r 3
 ```
 
+benchopt evaluates one iterate per run of its sampling: give
+`--max-runs 20001`, as the configs do, to evaluate whole trajectories (its
+default, 100, stops at the 100th iteration). It prints a progress line per
+iterate: filter them out of logs.
+
 Without selection, `uv run benchopt run .` runs the full default grid
 (336 datasets, 14 solver configurations), as `configs/full.yml` does with 3
 repetitions: use a cluster. Results are written in `outputs/` (parquet and
@@ -71,9 +76,12 @@ uv run benchopt test . --skip-install
 
 ## Use a branch of pyRiemann
 
-pyRiemann comes from its `master` branch, the commit being pinned in
-`uv.lock`. To benchmark another branch, for example one adding a `crit`
-parameter to the means:
+pyRiemann comes from the branch `feature/mean-callback` of the fork
+[sylvchev/pyRiemann](https://github.com/sylvchev/pyRiemann), the commit being
+pinned in `uv.lock`: `master` of pyRiemann with the fix of the masked means
+and a `callback` argument to the iterative means, which records their
+iterates (not proposed upstream). To benchmark another branch, which needs
+that argument too, for example one adding a `crit` parameter to the means:
 
 ```bash
 uv add "pyriemann @ git+https://github.com/pyRiemann/pyRiemann" --branch <branch>

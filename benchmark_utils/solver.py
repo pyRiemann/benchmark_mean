@@ -2,22 +2,39 @@ import warnings
 
 import numpy as np
 from benchopt import BaseSolver
+from benchopt.stopping_criterion import StoppingCriterion
 from pyriemann.geometry.mean import mean_functions
 
 from benchmark_utils.criteria import is_pd
 
 
-class MeanSolver(BaseSolver):
-    """Run ``mean_functions[mean]`` of pyRiemann for ``maxiter=n_iter``.
+class EveryIterate(StoppingCriterion):
+    """Evaluate every recorded iterate: the replay of the record ends the run."""
 
-    ``mean`` is the key of the mean in
+    def check_convergence(self, objective_list):
+        return False, 0.0
+
+
+class MeanSolver(BaseSolver):
+    """Record the iterates of one run of ``mean_functions[mean]`` of pyRiemann.
+
+    The mean runs once, ``ref_maxiter`` iterations, and its ``callback``
+    records every iterate (branch ``feature/mean-callback`` of the fork
+    sylvchev/pyRiemann). ``run`` then replays them, and benchopt evaluates
+    each of them. ``mean`` is the key of the mean in
     ``pyriemann.geometry.mean.mean_functions``, the solver name by default.
     """
 
-    sampling_strategy = "iteration"
+    sampling_strategy = "callback"
+    stopping_criterion = EveryIterate(key_to_monitor="monitor")
 
-    # tol=0 never stops before maxiter; crit (step 1 of pyRiemann#429) is
-    # passed to pyRiemann only when set
+    @staticmethod
+    def get_next(stop_val):
+        return stop_val + 1  # every iteration
+
+    # tol=0 never stops before maxiter, a tol above ref_tol runs the stopping
+    # rule of the mean; crit (step 1 of pyRiemann#429) is passed to pyRiemann
+    # only when set
     parameters = {"tol": [0.0], "crit": [None]}
 
     mean = None  # key of the mean, None for the solver name
@@ -49,14 +66,18 @@ class MeanSolver(BaseSolver):
         self.X, self.masks = X, masks
         self.mean = self.mean or self.name
         self.params = self.get_mean_params(X)
-        self.ref_iter, self.M_ref = self._reference()
+        iterates = self._trajectory(self.ref_tol)
+        self.ref_iter, self.M_ref = self._reference(iterates)
+        self.iterates = (
+            self._trajectory(self.tol) if self.tol > self.ref_tol else iterates
+        )
 
     def call_mean(self, maxiter, **kwargs):
         """Run the mean of pyRiemann."""
         return mean_functions[self.mean](self.X, maxiter=maxiter, **kwargs)
 
-    def _mean(self, maxiter, tol):
-        kwargs = {self.tol_name: tol, **self.params}
+    def _mean(self, maxiter, tol, **kwargs):
+        kwargs = {self.tol_name: tol, **self.params, **kwargs}
         if self.crit is not None:
             kwargs["crit"] = self.crit
         with warnings.catch_warnings():
@@ -76,34 +97,42 @@ class MeanSolver(BaseSolver):
             return is_pd(M)
         return np.isfinite(M).all()
 
-    def _reference(self):
-        """Number of iterations and reference mean.
+    def _trajectory(self, tol):
+        """Iterates ``M_0, ..., M_K`` of one run, ``K <= ref_maxiter``.
 
-        After a breakdown, the reference is the last valid iterate.
+        ``M_k`` is the mean returned with ``maxiter=k``. A run that returns
+        early ends with its last iterate repeated, as the mean returns it for
+        any larger ``maxiter``. A breakdown (an iterate not valid, NaN when
+        the mean raises) ends the trajectory.
         """
-        M_ref = self._mean(self.ref_maxiter, self.ref_tol)
-        if self._valid(M_ref):
-            return self.ref_maxiter, M_ref
-        # shortcut: bisection assumes that a breakdown is never recovered
-        lo, hi = 0, self.ref_maxiter
-        while hi - lo > 1:
-            mid = (lo + hi) // 2
-            if self._valid(self._mean(mid, self.ref_tol)):
-                lo = mid
-            else:
-                hi = mid
-        return lo, self._mean(lo, self.ref_tol)
+        iterates = [self._mean(0, tol)]
+        M = self._mean(self.ref_maxiter, tol, callback=iterates.append)
+        if len(iterates) <= self.ref_maxiter:  # returned early, or raised
+            iterates.append(M)
+        valid = [self._valid(M) for M in iterates]
+        return (
+            iterates[: valid.index(False) + 1] if False in valid else iterates
+        )
 
-    def run(self, n_iter):
-        self.n_iter = n_iter
-        self.M = self._mean(n_iter, self.tol)
+    def _reference(self, iterates):
+        """Number of iterations and reference mean: the last valid iterate."""
+        k = len(iterates) - 1
+        if not self._valid(iterates[k]):
+            k = max(k - 1, 0)
+        return k, iterates[k]
+
+    def run(self, cb):
+        # benchopt evaluates the current iterate at each call of cb
+        for k in range(len(self.iterates)):
+            self.k = k
+            if not cb():
+                break
 
     def get_result(self):
-        # previous iterate for the update criteria, outside the timed run()
-        M_prev = self._mean(self.n_iter - 1, self.tol) if self.n_iter else None
+        k = self.k
         return {
-            "M": self.M,
-            "M_prev": M_prev,
+            "M": self.iterates[k],
+            "M_prev": self.iterates[k - 1] if k else None,
             "M_ref": self.M_ref,
             "ref_iter": self.ref_iter,
             "mean": self.mean,
