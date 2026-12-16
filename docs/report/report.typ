@@ -205,16 +205,17 @@ iterations recommended for each mean.
 
 pyRiemann has eleven iterative means (@tab-means). Most minimise a weighted
 sum of squared distances or divergences to the matrices $X_i$; the others
-are the limit of a recursion. Their equivariances say which criteria can be
-independent of the data. A mean equivariant under congruence,
+are the limit of a recursion. Their equivariances, under the
+transformations recalled in @tab-transformations and listed for each mean in
+@tab-equivariance (in the appendix), say which criteria can be independent
+of the data. A mean equivariant under congruence,
 $X_i |-> A X_i A^T$ with $A$ invertible, returns $A M A^T$ for the
 transformed matrices; started from the Euclidean mean, which is also
 equivariant, its iterates transform in the same way, and a criterion
 invariant under congruence then takes the same values whatever the scale
 and the conditioning of the data. The Riemann, log-det, power, Thompson,
 ALM and BMP means are equivariant under congruence, ALE approximately, and
-the Wasserstein mean under orthogonal congruences only (@tab-equivariance,
-in the appendix).
+the Wasserstein mean under orthogonal congruences only.
 
 #figure(
   text(size: 9pt, table(
@@ -753,11 +754,31 @@ upper bound.
 
 = Equivariances of the means <equivariances>
 
-@tab-equivariance lists the equivariances of the iterative means. They
-were checked numerically on random $4 times 4$ matrices: the deviations are
+A mean $M$ is equivariant under a transformation $g$ of the matrices when
+$M(g(X_1), dots, g(X_K)) = g(M(X_1, dots, X_K))$. @tab-transformations
+recalls the transformations, and @tab-equivariance lists the equivariances
+of the iterative means. They were checked numerically on random $4 times 4$ matrices: the deviations are
 below $10^(-13)$ in $d_R$ where the table gives an equivariance (ALE aside,
 its joint diagonaliser being approximate), and between $10^(-2)$ and
 $10^(-1)$ where it gives none.
+
+#figure(
+  table(
+    columns: (auto, auto),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*transformation*], [*formulation*]),
+    table.hline(stroke: 0.5pt),
+    [scaling], [$X_i |-> c X_i$, $c > 0$],
+    [congruence], [$X_i |-> A X_i A^T$, $A$ invertible],
+    [orthogonal congruence], [$X_i |-> Q X_i Q^T$, $Q$ orthogonal],
+    [inversion], [$X_i |-> X_i^(-1)$],
+    table.hline(),
+  ),
+  caption: [Transformations of the matrices.],
+) <tab-transformations>
 
 #figure(
   table(
@@ -780,12 +801,11 @@ $10^(-1)$ where it gives none.
     [masked, NaN], [--], [--], [--],
     table.hline(),
   ),
-  caption: [Equivariances of the iterative means. Scaling:
-    $X_i |-> c X_i$, $c > 0$; congruence: $X_i |-> A X_i A^T$, $A$
-    invertible (orthogonal only: $A$ orthogonal); inversion:
-    $X_i |-> X_i^(-1)$. --: not established here (the cheap mean did not
-    converge to $10^(-12)$ on the test matrices, the masked mean of master
-    breaks down).],
+  caption: [Equivariances of the iterative means under the
+    transformations of @tab-transformations (orthogonal only: under
+    orthogonal congruences only). --: not established here (the cheap mean
+    did not converge to $10^(-12)$ on the test matrices, the masked mean of
+    master breaks down).],
 ) <tab-equivariance>
 
 = Calibration figures <calibration>
