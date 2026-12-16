@@ -272,8 +272,14 @@ def calibration(df, rows, path):
             )
             ax.text(3e-1, 1e-14, "safe", color=INK2, fontsize=6, ha="right")
             ax.text(1e-14, 1e-1, "early", color=INK2, fontsize=6, va="top")
-            # gray families first, the highlighted ones on top
-            for fam in sorted(families, key=lambda f: f in HIGHLIGHT):
+            # gray families first, the highlighted ones on top, in a fixed
+            # order: a set has none, and the translucent points blend
+            # differently with the drawing order
+            order = [
+                *sorted(families - set(HIGHLIGHT)),
+                *(f for f in HIGHLIGHT if f in families),
+            ]
+            for fam in order:
                 p = d[
                     (d["family"] == fam) & (d[crit] > 0) & (d["dist_ref"] > 0)
                 ]
