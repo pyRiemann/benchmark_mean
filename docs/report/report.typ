@@ -47,6 +47,26 @@
 )
 #let sq(c) = box(width: 5pt, height: 5pt, baseline: -0.5pt, fill: sq-fill.at(c), stroke: 0.3pt + rgb("#8c8c8c"))
 #let families = ("Simulated", "RiemannianGaussian", "BNCI2014_001", "TEP", "BreizhCrops", "Salinas", "NATOPS")
+// one shape per family, in the order of `families`: the shape says the
+// family, the fill the category
+#let shapes = ("square", "circle", "up", "diamond", "down", "left", "right")
+#let mk(f, c: "empty") = {
+  let s = 6pt
+  let fill = sq-fill.at(c)
+  let stroke = 0.3pt + rgb("#8c8c8c")
+  let shape = shapes.at(families.position(x => x == f))
+  let tri(..pts) = polygon(fill: fill, stroke: stroke, ..pts.pos().map(((x, y)) => (x * s, y * s)))
+  let body = if shape == "square" { square(size: 0.84 * s, fill: fill, stroke: stroke) }
+    else if shape == "circle" { circle(radius: 0.47 * s, fill: fill, stroke: stroke) }
+    else if shape == "diamond" { tri((0.5, 0), (1, 0.5), (0.5, 1), (0, 0.5)) }
+    else if shape == "up" { tri((0, 0.93), (0.5, 0.07), (1, 0.93)) }
+    else if shape == "down" { tri((0, 0.07), (1, 0.07), (0.5, 0.93)) }
+    else if shape == "left" { tri((0.93, 0), (0.93, 1), (0.07, 0.5)) }
+    else { tri((0.07, 0), (0.07, 1), (0.93, 0.5)) }
+  box(width: s, height: s, baseline: -0.5pt, align(center + horizon, body))
+}
+// legend of the shapes
+#let family-legend = families.map(f => [#mk(f)~#f]).join([, ])
 #let by-family = {
   let d = (:)
   for r in csv("data/summary.csv", row-type: dictionary) {
@@ -73,6 +93,9 @@
   let j = 0
   for r in rows {
     // a mean's name on its first row, its parameters on the next ones
+    if r.at(1) != prev and prev != none {
+      cells.push(table.hline(stroke: 0.4pt + rgb("#b0b0b0")))
+    }
     j = if r.at(1) == prev { j + 1 } else { 0 }
     prev = r.at(1)
     let parts = r.at(1).split(" ")
@@ -81,7 +104,7 @@
     for (i, tol) in ("0.0001", "1e-06", "1e-08").enumerate() {
       let squares = families.map(f => {
         let s = by-family.at((r.at(1), r.at(2), tol, f).join("|"), default: none)
-        if s == none { h(5pt) } else { sq(category(s)) }
+        if s == none { h(6pt) } else { mk(f, c: category(s)) }
       })
       let p95 = r.at(5 + 3 * i)
       let worse = p95 not in ("-", "nan", "") and float(p95) >= 10
@@ -367,10 +390,10 @@ not a usable rule.
   ],
 ) <algo-eval>
 
-In the tables of @results (SPD inputs), each cell has one square per
-dataset family, in the order of @tab-datasets without the Masked family,
-then the 95th percentile of error / tol over all the datasets, in bold red
-when it is 10 or more. #sq("good") every measurable run stops, below
+In the tables of @results (SPD inputs), each cell has one mark per
+dataset family (#family-legend), then the 95th percentile of error / tol
+over all the datasets, in bold red when it is 10 or more. The colour of a
+mark says how the rule stops on that family: #sq("good") every measurable run stops, below
 `tol`; #sq("fair") every run stops, none early; #sq("some") some runs
 never stop or stop early; #sq("poor") 10~% of the runs or more never stop
 or stop early; #sq("empty") no measurable run.
@@ -395,13 +418,13 @@ of brain-computer interfaces, the main use of pyRiemann.
     table.hline(),
     table.header([*family*], [*data and matrices*], [*specificity*]),
     table.hline(stroke: 0.5pt),
-    [Simulated], [$X_i = s C^(1\/2) exp(sigma S_i) C^(1\/2)$, $S_i$ Wigner
+    [#mk("Simulated") Simulated], [$X_i = s C^(1\/2) exp(sigma S_i) C^(1\/2)$, $S_i$ Wigner
       matrices; PSD inputs projected on a common or random kernel],
       [controls scale and conditioning],
-    [Riemannian\ Gaussian], [`make_gaussian_blobs` and `make_outliers` of
+    [#mk("RiemannianGaussian") Riemannian\ Gaussian], [`make_gaussian_blobs` and `make_outliers` of
       pyRiemann: two clouds and outliers],
       [clusters with outliers, as met by classifiers and robust means],
-    [BNCI2014_001], [EEG motor imagery (MOABB), 22 electrodes, 9 subjects;
+    [#mk("BNCI2014_001") BNCI2014_001], [EEG motor imagery (MOABB), 22 electrodes, 9 subjects;
       SCM, OAS or Ledoit-Wolf covariances of 4 s epochs filtered at 8-32 Hz,
       with or without common average reference],
       [the main use of pyRiemann; the common average reference gives PSD
@@ -409,17 +432,17 @@ of brain-computer interfaces, the main use of pyRiemann.
     [Masked], [BNCI2014_001 subject 1, in 4 groups that observe 50 or 80~% of
       the electrodes],
       [recordings with different montages, for the masked and NaN means],
-    [TEP], [Tennessee Eastman process simulations (Rieth et al., 2017), 52
+    [#mk("TEP") TEP], [Tennessee Eastman process simulations (Rieth et al., 2017), 52
       process variables in their own units; SCM of runs of 500 samples],
       [extreme conditioning from heterogeneous units],
-    [BreizhCrops], [Sentinel-2 time series of crop parcels, 13 bands; OAS
+    [#mk("BreizhCrops") BreizhCrops], [Sentinel-2 time series of crop parcels, 13 bands; OAS
       covariances distributed by de Surrel et al. (ICML 2025)],
       [satellite time series, well conditioned, used for Riemannian
       Gaussian models],
-    [Salinas], [hyperspectral image (204 bands) reduced by PCA to 5 or 16
+    [#mk("Salinas") Salinas], [hyperspectral image (204 bands) reduced by PCA to 5 or 16
       components; SCM of the pixels of $9 times 9$ windows],
       [covariances of image patches, as in remote sensing],
-    [NATOPS], [UEA motion capture of gestures, 24 coordinates of the hands
+    [#mk("NATOPS") NATOPS], [UEA motion capture of gestures, 24 coordinates of the hands
       and arms, 360 series of 51 samples; SCM or OAS],
       [short series: the SCM is ill-conditioned, OAS regularises it],
     table.hline(),
@@ -478,6 +501,12 @@ the same figure for every mean and criterion of the tables.
 
 #figure(
   placement: auto,
+  crit-table("riemann"),
+  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of error / tol over all the datasets (@protocol).],
+) <tab-riemann>
+
+#figure(
+  placement: auto,
   image("calibration_main.png", width: 100%),
   caption: [Criterion against true error at every iteration, one point per
     iteration and run. Green: the criterion over-estimates the error, a stop
@@ -488,12 +517,6 @@ the same figure for every mean and criterion of the tables.
 ) <fig-main>
 
 == Riemann, log-det and power means <riemann>
-
-#figure(
-  placement: auto,
-  crit-table("riemann"),
-  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Squares, one per dataset family: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of error / tol over all the datasets (@protocol).],
-) <tab-riemann>
 
 The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
 the error below $0.5 dot "tol"$ for 95~% of the runs at $10^(-8)$ (at most
