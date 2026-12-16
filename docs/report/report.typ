@@ -32,6 +32,8 @@
 )
 
 #show table: set par(justify: false)
+// keep each heading on the page of its first paragraph
+#show heading: it => block(sticky: true, it)
 
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
@@ -109,14 +111,14 @@
       let p95 = r.at(5 + 3 * i)
       let worse = p95 not in ("-", "nan", "") and float(p95) >= 10
       let num = if p95 == "-" { [–] } else if worse { text(fill: bad, weight: "bold", fmt(p95)) } else { fmt(p95) }
-      cells.push(box(stack(dir: ltr, spacing: 1pt, ..squares)) + h(3pt) + box(width: 2.1em, align(right, num)))
+      cells.push(box(stack(dir: ltr, spacing: 0.5pt, ..squares)) + h(2pt) + box(width: 2.8em, align(right, num)))
     }
   }
   table(
     columns: (auto, auto) + (1fr,) * 3,
     align: (left, left) + (right,) * 3,
     stroke: none,
-    inset: (x: 4pt, y: 2.5pt),
+    inset: (x: 3pt, y: 2.5pt),
     table.hline(),
     table.header(
       [*mean*], [*criterion*], [$"tol" = 10^(-4)$], [$10^(-6)$], [$10^(-8)$],
