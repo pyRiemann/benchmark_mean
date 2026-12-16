@@ -32,6 +32,12 @@ uv sync
 uv sync --group eeg
 ```
 
+The TEP dataset reads `TEP_FaultFree_Training.npz` and
+`TEP_Faulty_Training.npz` from `$TEP_DIR`. Convert the RData files of the
+same names (Rieth et al., 2017, Harvard Dataverse,
+[doi:10.7910/DVN/6C3JR1](https://doi.org/10.7910/DVN/6C3JR1)) with
+`uv run scripts/tep_to_npz.py <file>.RData $TEP_DIR/<file>.npz`.
+
 ## Run
 
 `benchopt run` uses the current environment by default, so run it through
