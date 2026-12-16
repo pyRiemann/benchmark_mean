@@ -137,12 +137,22 @@
 = Summary <summary>
 
 Every iterative mean of pyRiemann stops when a criterion falls below `tol`,
-or after `maxiter` iterations. The benchmark records the whole trajectory of
-each mean with `tol = 0` and asks, afterwards, which criterion would have
-stopped it at the right time: with a true error close to `tol`, without
-running much longer than needed (@fig-trajectory). @tab-verdict proposes whether the stopping rule
-of each mean should be kept; the criterion, tolerance and number of
-iterations recommended for each mean are in @conclusion.
+or after `maxiter` iterations. This report benchmarks six stopping criteria
+on the eleven iterative means of pyRiemann (@means, @strategies). Each mean
+is run with `tol = 0`, its iterates are recorded on a geometric grid of
+iteration counts, and each criterion is replayed afterwards to see whether
+it would have stopped the mean at the right time: with a true error,
+measured against the same mean run for 500 iterations, close to `tol`, and
+without running much longer than needed (@fig-trajectory, @protocol). The
+data vary what matters for convergence (@datasets): simulated matrices of
+controlled scale and conditioning, clouds of matrices with outliers, and
+six application datasets, EEG motor imagery with and without missing
+channels, simulations of an industrial process, Sentinel-2 crop time
+series, a hyperspectral image and motion capture, with condition numbers up
+to $2 dot 10^10$ and up to 873 runs per mean. @tab-verdict proposes whether
+the stopping rule of each mean should be kept; @conclusion gives the
+observations behind it and the criterion, tolerance and maximum number of
+iterations recommended for each mean.
 
 #figure(
   placement: auto,
@@ -188,60 +198,8 @@ iterations recommended for each mean are in @conclusion.
     table.hline(),
   ),
   caption: [Keep or change the stopping criterion of each mean. The
-    recommended tolerance is $10^(-8)$ for every mean but Thompson's
-    (@tab-reco).],
+    recommended tolerance is $10^(-8)$ for every mean but Thompson's.],
 ) <tab-verdict>
-
-Those propositions rest on five observations.
-
-A criterion with a unit, such as $norm(M_k - M_(k-1))_F$, depends on the
-scale of the data. At $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$
-it stops after one iteration in every run, far too early; on matrices
-scaled by $10^6$ it never stops in a third of the runs; only at scale 1
-does it behave (`abs_update` rows of the tables of @results). Every
-recommended criterion is unit-free, and the affine-invariant ones do not
-depend on the conditioning of the data either (@tab-criteria).
-
-The affine-invariant step length $d_R (M_k, M_(k-1))$ is calibrated: it
-never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
-on any dataset. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
-below $0.8 dot "tol"$ (log-det, the worst case; at most $4 dot "tol"$).
-The error being itself measured in $d_R$, part of this agreement is by
-construction.
-
-The relative update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap
-to compute as the absolute update, stops early on ill-conditioned data: in
-4.5~% of the log-det runs and 9.6~% of the Wasserstein runs at
-$10^(-8)$, and in every masked run. The Frobenius norm is dominated by the
-largest eigenvalues and hides the changes of the small ones, which the
-affine-invariant step weighs equally.
-
-Some default values of `maxiter` are too small. The default (50 for most
-means, 100 for the power, ALM and masked means) stops log-det before
-$10^(-8)$ on two of the application datasets (up to 211 iterations), ALE
-on one of them (63), the fixed-rank Wasserstein mean on PSD inputs (474),
-and the masked means everywhere.
-
-The smallest usable tolerance is about $10^(-8)$, a floor that follows
-from rounding, not only from the experiments. A matrix computed with backward-stable operations
-(products, eigendecompositions) carries a perturbation $delta M$ with
-$norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
-and $c$ a modest constant. To first order,
-since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
-norm(delta M)_2$,
-$ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
-  <= c sqrt(n) epsilon "cond"(M), $
-and the bound is reached up to the constant when $delta M$ has a
-component along the eigenvector of the smallest eigenvalue, which rounding
-errors generally have. The error of a mean can thus be neither reached
-nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
-condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
-floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
-mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
-slower iterations stall above it (@wasserstein, @datasets). With
-condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
-that stays above the floor with the margin of $"tol" \/ 10$ the protocol
-needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 
 = Means and distances <means>
 
@@ -705,13 +663,64 @@ cancelled. The analysis, run on a laptop, is not counted.
 
 = Conclusion and recommendations <conclusion>
 
-A stopping rule for an iterative mean of SPD matrices should be unit-free
-and, for the affine-invariant means, affine-invariant. The step length
+The recommendations rest on five observations. First, a criterion with a
+unit, such as $norm(M_k - M_(k-1))_F$, depends on the
+scale of the data. At $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$
+it stops after one iteration in every run, far too early; on matrices
+scaled by $10^6$ it never stops in a third of the runs; only at scale 1
+does it behave (`abs_update` rows of the tables of @results). Every
+recommended criterion is unit-free, and the affine-invariant ones do not
+depend on the conditioning of the data either (@tab-criteria).
+
+Second, the affine-invariant step length $d_R (M_k, M_(k-1))$ is
+calibrated: it
+never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
+on any dataset. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
+below $0.8 dot "tol"$ (log-det, the worst case; at most $4 dot "tol"$).
+The error being itself measured in $d_R$, part of this agreement is by
+construction.
+
+Third, the relative update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as
+cheap
+to compute as the absolute update, stops early on ill-conditioned data: in
+4.5~% of the log-det runs and 9.6~% of the Wasserstein runs at
+$10^(-8)$, and in every masked run. The Frobenius norm is dominated by the
+largest eigenvalues and hides the changes of the small ones, which the
+affine-invariant step weighs equally.
+
+Fourth, some default values of `maxiter` are too small. The default (50 for most
+means, 100 for the power, ALM and masked means) stops log-det before
+$10^(-8)$ on two of the application datasets (up to 211 iterations), ALE
+on one of them (63), the fixed-rank Wasserstein mean on PSD inputs (474),
+and the masked means everywhere.
+
+Finally, the smallest usable tolerance is about $10^(-8)$, a floor that
+follows from rounding, not only from the experiments. A matrix computed with backward-stable operations
+(products, eigendecompositions) carries a perturbation $delta M$ with
+$norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
+and $c$ a modest constant. To first order,
+since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
+norm(delta M)_2$,
+$ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
+  <= c sqrt(n) epsilon "cond"(M), $
+and the bound is reached up to the constant when $delta M$ has a
+component along the eigenvector of the smallest eigenvalue, which rounding
+errors generally have. The error of a mean can thus be neither reached
+nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
+condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
+floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
+mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
+slower iterations stall above it (@wasserstein, @datasets). With
+condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
+that stays above the floor with the margin of $"tol" \/ 10$ the protocol
+needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
+
+A stopping rule for an iterative mean of SPD matrices should therefore be
+unit-free and, for the affine-invariant means, affine-invariant. The step length
 $d_R (M_k, M_(k-1))$ meets both requirements, costs one generalised
 eigendecomposition per iteration, and is calibrated on every dataset for
 every SPD mean but Thompson's: it is the recommended rule wherever a mean
-has no criterion of its own that does as well. Smaller tolerances
-leave no margin above the rounding floor of ill-conditioned data. @tab-reco gives the rule for
+has no criterion of its own that does as well. @tab-reco gives the rule for
 each mean. For the rules that change, `maxiter` is the largest number of iterations
 the recommended rule needed over all datasets, rounded up; the others keep
 their default. The stops are located on a grid of ratio 1.5, so it is an
