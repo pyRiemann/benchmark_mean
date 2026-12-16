@@ -247,56 +247,51 @@ $X_i |-> A X_i A^T$ with $A$ invertible, returns $A M A^T$ for the
 transformed matrices; started from the Euclidean mean, which is also
 equivariant, its iterates transform in the same way, and a criterion
 invariant under congruence then takes the same values whatever the scale
-and the conditioning of the data. The equivariances were checked
-numerically on random $4 times 4$ matrices: the deviations are below $10^(-13)$ in
-$d_R$ where @tab-means lists an equivariance (ALE aside, its joint
-diagonaliser being approximate), and between $10^(-2)$ and
-$10^(-1)$ where it does not.
+and the conditioning of the data. The Riemann, log-det, power, Thompson,
+ALM and BMP means are equivariant under congruence, ALE approximately, and
+the Wasserstein mean under orthogonal congruences only (@tab-equivariance,
+in the appendix).
 
 #figure(
   text(size: 9pt, table(
-    columns: (auto, 2.3fr, 1.1fr, 1fr),
+    columns: (auto, 2.3fr, 1fr),
     align: left,
     stroke: none,
     inset: (x: 3pt, y: 3pt),
     table.hline(),
-    table.header([*mean*], [*definition*], [*equivariant under*], [*current rule*]),
+    table.header([*mean*], [*definition*], [*current rule*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [$arg min_M sum_i w_i d_R^2 (M, X_i)$,
       $d_R (A, B) = norm(log(A^(-1/2) B A^(-1/2)))_F$],
-      [scaling, congruence, inversion], [$norm(J)_F$, $10^(-8)$, 50],
+      [$norm(J)_F$, $10^(-8)$, 50],
     [`logdet`], [$arg min_M sum_i w_i d_S^2 (M, X_i)$,
       $d_S^2 (A, B) = log det (A + B)/2 - 1/2 log det A B$],
-      [scaling, congruence, inversion], [abs. update, $10^(-4)$, 50],
+      [abs. update, $10^(-4)$, 50],
     [`power`], [fixed point of $M = sum_i w_i M \#_p X_i$, $p in [-1, 1]$,
       $A \#_p B = A^(1/2) (A^(-1/2) B A^(-1/2))^p A^(1/2)$],
-      [scaling, congruence; inversion maps $p$ to $-p$], [residual, $10^(-9)$, 100],
+      [residual, $10^(-9)$, 100],
     [`wasserstein`], [$arg min_M sum_i w_i d_"BW"^2 (M, X_i)$,
       $d_"BW"^2 (A, B) = tr A + tr B - 2 tr (A^(1/2) B A^(1/2))^(1/2)$;
       PSD inputs, fixed rank with `rank`],
-      [scaling, orthogonal congruence], [$norm(J)_F$, $10^(-8)$, 50],
+      [$norm(J)_F$, $10^(-8)$, 50],
     [`thompson`], [inductive mean: cyclic steps of size $1 \/ (k + 1)$ along
       the geodesics of the Thompson metric],
-      [scaling, congruence], [abs. update, $10^(-6)$, 50],
+      [abs. update, $10^(-6)$, 50],
     [`ale`], [$B^(-1) exp(sum_i w_i log(B X_i B^T)) B^(-T)$, $B$ an
       approximate joint diagonaliser of the $X_i$],
-      [scaling; congruence and inversion approximately ($10^(-6)$ to $10^(-4)$)], [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
+      [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
     [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias, and
       of Bini, Meini and Poloni, iterating on $K$ matrices],
-      [scaling, congruence, inversion], [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
+      [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
     [`cheap`], [cheap mean of Bini and Iannazzo, iterating on $K$ matrices],
-      [--], [rel. update, $10^(-7)$, 50],
+      [rel. update, $10^(-7)$, 50],
     [masked, NaN], [$arg min_M sum_i w_i d_R^2 (U_i^T M U_i, U_i^T X_i U_i)$,
       $U_i$ semi-orthogonal masks of the observed channels],
-      [--], [descent direction, $10^(-8)$, 100],
+      [descent direction, $10^(-8)$, 100],
     table.hline(),
   )),
-  caption: [Iterative means of pyRiemann. Scaling: $X_i |-> c X_i$;
-    congruence: $X_i |-> A X_i A^T$, $A$ invertible (orthogonal: $A$
-    orthogonal); inversion: $X_i |-> X_i^(-1)$. Current rule: criterion
-    ($J$ the gradient of the mean's cost), default `tol` and `maxiter`. --: not established here (the cheap mean
-    did not converge to $10^(-12)$ on the test matrices, the masked mean of
-    master breaks down).],
+  caption: [Iterative means of pyRiemann. Current rule: criterion ($J$ the
+    gradient of the mean's cost), default `tol` and `maxiter`.],
 ) <tab-means>
 
 = Stopping strategies <strategies>
@@ -726,6 +721,43 @@ upper bound.
 ) <tab-reco>
 
 #show: appendix
+
+= Equivariances of the means <equivariances>
+
+@tab-equivariance lists the equivariances of the iterative means. They
+were checked numerically on random $4 times 4$ matrices: the deviations are
+below $10^(-13)$ in $d_R$ where the table gives an equivariance (ALE aside,
+its joint diagonaliser being approximate), and between $10^(-2)$ and
+$10^(-1)$ where it gives none.
+
+#figure(
+  table(
+    columns: (auto, auto, auto, auto),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*mean*], [*scaling*], [*congruence*], [*inversion*]),
+    table.hline(stroke: 0.5pt),
+    [`riemann`], [yes], [yes], [yes],
+    [`logdet`], [yes], [yes], [yes],
+    [`power`], [yes], [yes], [maps $p$ to $-p$],
+    [`wasserstein`], [yes], [orthogonal only], [no],
+    [`thompson`], [yes], [yes], [no],
+    [`ale`], [yes], [approximately ($10^(-6)$ to $10^(-4)$)],
+      [approximately ($10^(-6)$ to $10^(-4)$)],
+    [`alm`, `bmp`], [yes], [yes], [yes],
+    [`cheap`], [--], [--], [--],
+    [masked, NaN], [--], [--], [--],
+    table.hline(),
+  ),
+  caption: [Equivariances of the iterative means. Scaling:
+    $X_i |-> c X_i$, $c > 0$; congruence: $X_i |-> A X_i A^T$, $A$
+    invertible (orthogonal only: $A$ orthogonal); inversion:
+    $X_i |-> X_i^(-1)$. --: not established here (the cheap mean did not
+    converge to $10^(-12)$ on the test matrices, the masked mean of master
+    breaks down).],
+) <tab-equivariance>
 
 = Calibration figures <calibration>
 
