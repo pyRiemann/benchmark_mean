@@ -22,6 +22,7 @@ CRITERIA = (
     "rel_update",
     "dist_update",
     "min_eig",
+    "asym",
 )
 
 
@@ -29,11 +30,15 @@ def _norm(A):
     return float(np.linalg.norm(A, ord="fro"))
 
 
+def _sym(M):
+    return (M + M.T) / 2
+
+
 def is_pd(M):
     """Whether M is numerically positive definite (finite, well-conditioned)."""
     if not np.isfinite(M).all():
         return False
-    eigvals = np.linalg.eigvalsh(M)
+    eigvals = np.linalg.eigvalsh(_sym(M))
     return eigvals[0] > len(eigvals) * np.finfo(M.dtype).eps * eigvals[-1]
 
 
@@ -202,13 +207,20 @@ def criteria(
     Returns
     -------
     crit : dict of float
-        Criteria defined in docs/design.md, NaN after a breakdown of the mean
-        (non-finite iterate, or not positive definite on SPD inputs) but
-        ``min_eig``.
+        Criteria defined in docs/design.md, computed on the symmetric parts
+        of the matrices, and ``asym``, the relative size of the antisymmetric
+        part of ``M``. NaN after a breakdown of the mean (non-finite iterate,
+        or not positive definite on SPD inputs) but ``min_eig`` and ``asym``.
     """
     crit = dict.fromkeys(CRITERIA, np.nan)
     if not np.isfinite(M).all():
         return crit  # breakdown of the mean
+    # the means inverting with solve return slightly non-symmetric matrices,
+    # and the distances read one triangle of them
+    crit["asym"] = _norm(M - _sym(M)) / _norm(M)
+    M, M_ref = _sym(M), _sym(M_ref)
+    if M_prev is not None:
+        M_prev = _sym(M_prev)
     eigvals = np.linalg.eigvalsh(M)
     crit["min_eig"] = float(eigvals[0] / eigvals[-1])
     if spd and not is_pd(M):

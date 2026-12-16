@@ -5,6 +5,7 @@ from pyriemann.geometry.distance import distance_wasserstein
 from pyriemann.geometry.mean import mean_functions, mean_wasserstein
 
 from benchmark_utils.criteria import (
+    CRITERIA,
     bw_distance,
     bw_gradient,
     criteria,
@@ -41,6 +42,24 @@ def test_unit_free_criteria_scale_invariant():
             assert crit_c[key] == pytest.approx(c * value, rel=1e-6)
         else:
             assert crit_c[key] == pytest.approx(value, rel=1e-6)
+
+
+def test_criteria_of_the_symmetric_parts():
+    # solve-based means return slightly non-symmetric matrices, and
+    # distance_riemann reads one triangle
+    rs = np.random.RandomState(0)
+    X = make_matrices(6, 3, "spd", rs)
+    M_prev, M, M_ref = X[0], X[1], X.mean(axis=0)
+    A = rs.standard_normal((3, 3))
+    A = 1e-3 * (A - A.T)  # antisymmetric
+    crit = criteria("logdet", X, M + A, M_prev - A, M_ref + A)
+    expected = criteria("logdet", X, M, M_prev, M_ref)
+    assert set(crit) == set(CRITERIA)
+    assert crit.pop("asym") == pytest.approx(
+        np.linalg.norm(A) / np.linalg.norm(M + A)
+    )
+    assert expected.pop("asym") < 1e-15  # rounding of make_matrices
+    assert crit == pytest.approx(expected, rel=1e-9)
 
 
 def _car(X):
