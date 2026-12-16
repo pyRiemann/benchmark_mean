@@ -251,6 +251,8 @@ def calibration(df, rows, path):
     single = len(families) == 1
     for row, (mean, crits) in zip(axes, rows):
         d = df[(df["mean"] == mean) & (df["stop_val"] > 0)]
+        # long names overlap on one line: break every title of the row
+        sep = "\n" if len(mean) + max(map(len, crits)) > 26 else ": "
         for ax, crit in zip(row, crits):
             # cells uniform in log scale (imshow would resample linearly)
             ax.pcolormesh(
@@ -303,7 +305,7 @@ def calibration(df, rows, path):
             ax.set(xscale="log", yscale="log", xlim=lim, ylim=lim)
             ax.set_xticks([1e-15, 1e-10, 1e-5, 1])
             ax.set_yticks([1e-15, 1e-10, 1e-5, 1])
-            ax.set_title(f"{mean}: {crit}", fontsize=7)
+            ax.set_title(f"{mean}{sep}{crit}", fontsize=7)
         for ax in row[len(crits) :]:
             ax.set_visible(False)
     for ax in axes[-1]:
