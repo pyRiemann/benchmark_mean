@@ -252,6 +252,7 @@ ALM and BMP means are equivariant under congruence, ALE approximately, and
 the Wasserstein mean under orthogonal congruences only.
 
 #figure(
+  placement: auto,
   text(size: 9pt, table(
     columns: (auto, 2.3fr, 1fr),
     align: left,
@@ -320,10 +321,11 @@ matrices at each step, @alm).
 
 With $M_k$ the iterate, $Y_i = M_k^(-1/2) X_i M_k^(-1/2)$ the whitened
 matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
-means), the benchmark
-records, at every iteration:
+means), the benchmark records the criteria of @tab-criteria at every
+iteration.
 
 #figure(
+  placement: auto,
   table(
     columns: (auto, 1fr, auto, auto),
     align: (left, left, center, center),
