@@ -6,9 +6,13 @@ of pyRiemann master is the relative displacement of $M_0$ only. Which
 criterion guarantees that the returned mean is within `tol` of its limit?
 
 - **first**: $\|M_0^k - M_0^{k-1}\|_2 / \|M_0^{k-1}\|_2$, pyRiemann master;
-- **max**: $\max_i \|M_i^k - M_i^{k-1}\|_2 / \|M_i^{k-1}\|_2$, pyRiemann#534;
+- **max**: $\max_i \|M_i^k - M_i^{k-1}\|_2 / \|M_i^{k-1}\|_2$, the first
+  version of pyRiemann#534;
 - **mean**: $\|\bar M^k - \bar M^{k-1}\|_2 / \|\bar M^{k-1}\|_2$, the
-  displacement of what the functions return.
+  displacement of what the functions return;
+- **spread**: $\max_i \|M_i^k - \bar M^k\|_2 / \|\bar M^k\|_2$, the distance
+  of the iterates to what the functions return, suggested by fph in the
+  review and adopted by pyRiemann#534.
 
 ## Method
 
@@ -16,10 +20,10 @@ criterion guarantees that the returned mean is within `tol` of its limit?
 master one step at a time, with the same calls to pyRiemann inside a step
 (`tests/test_all_iterates.py`: same means as pyRiemann to $10^{-12}$). Each case
 runs 150 (ALM), 12 (BMP) or 25 (cheap) iterations; the last returned mean is
-the limit $M^*$. At each iteration we record the three criteria, the
-**spread** $\max_i \|M_i^k - \bar M^k\|_2 / \|\bar M^k\|_2$ and the **error**
-$\|\bar M^k - M^*\|_2 / \|M^*\|_2$, then read where pyRiemann's loop would stop
-for each criterion and tolerance.
+the limit $M^*$. At each iteration we record the four criteria and the
+**error** $\|\bar M^k - M^*\|_2 / \|M^*\|_2$, then read where pyRiemann's loop
+would stop for each criterion and tolerance. The inner means are those of the
+pyRiemann of the project environment, which stop on **first**.
 
 Cases (240): simulated SPD matrices $C^{1/2} \exp(S_i) C^{1/2}$ as in the
 `Simulated` dataset (4 and 16 channels, condition numbers $10^2$ and $10^6$, 2
@@ -46,7 +50,7 @@ stops: `outputs/convergence/stops.csv`.
    $2.5 \cdot 10^{-7}$, 25 times the tolerance. Without zero weights it is
    correct (errors at most $0.5$ `tol` for `tol` from $10^{-2}$ to
    $10^{-10}$).
-2. **max (#534) is the most conservative.** Worst error over cases at
+2. **max (first version of #534) is the most conservative.** Worst error over cases at
    `tol=1e-8`: $3.7 \cdot 10^{-3}$ (ALM), $6.9 \cdot 10^{-4}$ (BMP) and
    $1.3 \cdot 10^{-3}$ (cheap) times `tol`. It also bounds the spread
    ($\le 0.33$ `tol` down to $10^{-10}$), so the iterates agree when it
@@ -61,18 +65,30 @@ stops: `outputs/convergence/stops.csv`.
    disagree when it stops (ALM spread up to $6.7 \cdot 10^{3}$ `tol` at
    `tol=1e-8`), which does not affect the returned mean. For BMP and cheap, it
    saves one iteration at most, in median.
-4. **Below about $10^{-11}$, no criterion can guarantee `tol`.** At `tol=1e-12`
-   and `1e-14`, max and mean return errors of 1.6 to 50 times `tol` (rounding,
+4. **spread (#534) guarantees both the returned mean and the agreement of the
+   iterates, with the fewest iterations for BMP and cheap.** Worst error at
+   `tol` from $10^{-2}$ to $10^{-10}$: $0.50$ `tol` (ALM), $0.14$ `tol` (BMP)
+   and $0.28$ `tol` (cheap); with a zero first weight, BMP stops within
+   $0.035$ `tol` at `tol=1e-8`. By construction, the iterates agree to `tol`
+   when it stops. Its median number of iterations is at most that of master,
+   and one or two fewer than max; for BMP and cheap it is the smallest of the
+   four criteria, while mean needs half as many for ALM. With the inner means
+   of the branch of pyRiemann#534, which stop on the spread too (`PYTHONPATH`
+   pointing to a checkout of that branch), the worst ALM error at `tol=1e-10`
+   is $0.75$ `tol`, the value quoted in the review; the conclusions do not
+   change.
+5. **Below about $10^{-11}$, no criterion can guarantee `tol`.** At `tol=1e-12`
+   and `1e-14`, max, mean and spread return errors of 1.6 to 50 times `tol` (rounding,
    condition number $10^6$), and in 18 to 54 % of the cases the criterion
    never falls below $10^{-14}$ within the run, so that pyRiemann would stop
    at `maxiter` with a warning. This concerns the default `tol=1e-14` of `mean_alm`.
 
-## Suggestions for pyRiemann#534
+## Outcome for pyRiemann#534
 
-- Both **max** and **mean** fix the failure of master with a zero weight;
-  **first** should not stay.
-- **mean** controls exactly what is returned and is cheaper for ALM; **max**
-  additionally guarantees that the iterates agree, at the cost of ALM's
-  iterations. The choice is a matter of what `tol` should mean.
+- pyRiemann#534 adopts **spread**, suggested by fph: like **max**, it fixes
+  the failure of master with a zero weight and guarantees that the iterates
+  agree when it stops, and it stops one or two iterations earlier.
+- **mean** would halve the iterations of ALM, but lets the iterates disagree
+  when it stops.
 - The default `tol=1e-14` of `mean_alm` is below the attainable accuracy of
   ill-conditioned inputs; `1e-10` to `1e-12` would avoid spurious warnings.

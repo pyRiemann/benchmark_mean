@@ -12,7 +12,7 @@ from pyriemann.geometry.base import invsqrtm, sqrtm
 from pyriemann.geometry.geodesic import geodesic_riemann
 from pyriemann.geometry.mean import mean_alm, mean_bmp, mean_logeuclid
 
-CRITERIA = ("first", "max", "mean")
+CRITERIA = ("first", "max", "mean", "spread")
 
 
 def _others(i, n_matrices):
@@ -86,16 +86,16 @@ def trace(method, X, w=None, n_iter=50):
     -------
     crit : dict of ndarray, shape (n_iter,)
         At iteration k (from 1), relative displacements in spectral norm:
-        "first" of M_0 (pyRiemann master), "max" over the M_i (#534),
-        "mean" of the returned mean Mbar; "spread", the largest relative
-        distance of the M_i^k to Mbar^k.
+        "first" of M_0 (pyRiemann master), "max" over the M_i (first
+        version of #534), "mean" of the returned mean Mbar; and "spread",
+        the largest relative distance of the M_i^k to Mbar^k (#534).
     means : ndarray, shape (n_iter, n, n)
         Returned means Mbar^k, the arithmetic means of the iterates.
     """
     w = np.full(len(X), 1 / len(X)) if w is None else np.asarray(w) / np.sum(w)
     step = STEPS[method]
     M, Mbar = X, X.mean(axis=0)
-    crit = {c: np.empty(n_iter) for c in (*CRITERIA, "spread")}
+    crit = {c: np.empty(n_iter) for c in CRITERIA}
     means = np.empty((n_iter, *X.shape[1:]))
     for k in range(n_iter):
         Mnew = step(M, w)
