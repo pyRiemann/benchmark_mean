@@ -285,9 +285,10 @@ def calibration(df, rows, path):
                 ax.scatter(
                     p[crit],
                     p["dist_ref"],
-                    s=2.5,
+                    s=4,
                     color=color,
-                    alpha=0.85 if fam in HIGHLIGHT else 0.5,
+                    # translucent: overlaps build up colour, showing density
+                    alpha=0.25 if fam in HIGHLIGHT else 0.15,
                     lw=0,
                     label=fam if fam in HIGHLIGHT else "other datasets",
                     rasterized=True,
@@ -312,7 +313,7 @@ def calibration(df, rows, path):
         seen.update(zip(*ax.get_legend_handles_labels()[::-1]))
     labels = [f for f in (*HIGHLIGHT, "other datasets") if f in seen]
     if not single:
-        fig.legend(
+        legend = fig.legend(
             [seen[f] for f in labels],
             labels,
             loc="lower center",
@@ -322,6 +323,8 @@ def calibration(df, rows, path):
             markerscale=4,
             labelcolor=INK2,
         )
+        for handle in legend.legend_handles:
+            handle.set_alpha(1)
     fig.tight_layout(
         rect=(0, 0 if single else 0.25 / fig.get_figheight(), 1, 1)
     )
