@@ -25,6 +25,7 @@
     number of iterations are recommended for each mean.
   ],
   accepted: none,
+  bibliography: bibliography("references.bib"),
   aux: (
     get-notice: _ => [Technical report of the benchmark
       #link("https://github.com/pyRiemann/benchmark_mean")[`pyRiemann/benchmark_mean`], December 2026.],
@@ -227,31 +228,36 @@ the Wasserstein mean under orthogonal congruences only.
     table.header([*mean*], [*definition*], [*current rule*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [$arg min_M sum_i w_i d_R^2 (M, X_i)$,
-      $d_R (A, B) = norm(log(A^(-1/2) B A^(-1/2)))_F$],
+      $d_R (A, B) = norm(log(A^(-1/2) B A^(-1/2)))_F$
+      @fletcher2004 @congedo2015],
       [$norm(J)_F$, $10^(-8)$, 50],
     [`logdet`], [$arg min_M sum_i w_i d_S^2 (M, X_i)$,
-      $d_S^2 (A, B) = log det (A + B)/2 - 1/2 log det A B$],
+      $d_S^2 (A, B) = log det (A + B)/2 - 1/2 log det A B$ @sra2012],
       [abs. update, $10^(-4)$, 50],
     [`power`], [fixed point of $M = sum_i w_i M \#_p X_i$, $p in [-1, 1]$,
-      $A \#_p B = A^(1/2) (A^(-1/2) B A^(-1/2))^p A^(1/2)$],
+      $A \#_p B = A^(1/2) (A^(-1/2) B A^(-1/2))^p A^(1/2)$
+      @lim2012 @congedo2017],
       [residual, $10^(-9)$, 100],
     [`wasserstein`], [$arg min_M sum_i w_i d_"BW"^2 (M, X_i)$,
-      $d_"BW"^2 (A, B) = tr A + tr B - 2 tr (A^(1/2) B A^(1/2))^(1/2)$;
-      PSD inputs, fixed rank with `rank`],
+      $d_"BW"^2 (A, B) = tr A + tr B - 2 tr (A^(1/2) B A^(1/2))^(1/2)$
+      @agueh2011; PSD inputs @zheng2023, fixed rank with `rank`
+      @massart2020],
       [$norm(J)_F$, $10^(-8)$, 50],
     [`thompson`], [inductive mean: cyclic steps of size $1 \/ (k + 1)$ along
-      the geodesics of the Thompson metric],
+      the geodesics of the Thompson metric @mostajeran2024],
       [abs. update, $10^(-6)$, 50],
     [`ale`], [$B^(-1) exp(sum_i w_i log(B X_i B^T)) B^(-T)$, $B$ an
-      approximate joint diagonaliser of the $X_i$],
+      approximate joint diagonaliser of the $X_i$ @congedo2015],
       [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
-    [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias, and
-      of Bini, Meini and Poloni, iterating on $K$ matrices],
+    [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias
+      @ando2004, and of Bini, Meini and Poloni @bini2010, iterating on $K$
+      matrices],
       [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
-    [`cheap`], [cheap mean of Bini and Iannazzo, iterating on $K$ matrices],
+    [`cheap`], [cheap mean of Bini and Iannazzo @bini2011, iterating on
+      $K$ matrices],
       [rel. update, $10^(-7)$, 50],
     [masked, NaN], [$arg min_M sum_i w_i d_R^2 (U_i^T M U_i, U_i^T X_i U_i)$,
-      $U_i$ semi-orthogonal masks of the observed channels],
+      $U_i$ semi-orthogonal masks of the observed channels @yger2020],
       [descent direction, $10^(-8)$, 100],
     table.hline(),
   )),
@@ -407,11 +413,11 @@ of brain-computer interfaces, the main use of pyRiemann.
     [Masked], [BNCI2014_001 subject 1, in 4 groups that observe 50 or 80~% of
       the electrodes],
       [recordings with different montages, for the masked and NaN means],
-    [#mk("TEP") TEP], [Tennessee Eastman process simulations (Rieth et al., 2017), 52
+    [#mk("TEP") TEP], [Tennessee Eastman process simulations @rieth2017, 52
       process variables in their own units; SCM of runs of 500 samples],
       [extreme conditioning from heterogeneous units],
     [#mk("BreizhCrops") BreizhCrops], [Sentinel-2 time series of crop parcels, 13 bands; OAS
-      covariances distributed by de Surrel et al. (ICML 2025)],
+      covariances distributed by de Surrel et al. @desurrel2025],
       [satellite time series, well conditioned, used for Riemannian
       Gaussian models],
     [#mk("Salinas") Salinas], [hyperspectral image (204 bands) reduced by PCA to 5 or 16
@@ -657,8 +663,8 @@ rerun from `bugfix/maskedmean-riemann-gradient` at `0dcfa45`. Each SLURM
 task runs benchopt on one dataset configuration, and the results are
 merged with `benchopt merge`. The runs took 3704 CPU hours charged on the
 Margaret cluster (normal partition), 29.0 kWh and 970 gCO2e as estimated
-by GA4HPC (8.6 W per core, PUE 1.56, 33.44 gCO2e/kWh; Lannelongue, Grealey
-and Inouye, _Advanced Science_ 8(12), 2100707, 2021). About 6.8 kWh of it
+by GA4HPC, the HPC version of Green Algorithms @lannelongue2021, with 8.6 W
+per core, PUE 1.56 and 33.44 gCO2e/kWh. About 6.8 kWh of it
 went to the 27 tasks that hung in `make_gaussian_blobs` before they were
 cancelled. The analysis, run on a laptop, is not counted.
 
