@@ -30,13 +30,18 @@ from benchmark_utils.stopping import CRITERIA, stop_at
 
 TOLS = (1e-2, 1e-4, 1e-6, 1e-8, 1e-10)
 EARLY = 10  # an error above EARLY * tol at the stop is an early stop
-# three families named in the report, in the validated categorical palette
-# (all pairs pass the colour-blind checks only up to three colours); the
+# three families named in the report: blue, magenta and yellow pass the
+# colour-blind checks all-pairs and against the tinted zones (dataviz
+# validator, worst Delta E 13.3 between points, 14.7 against the zones); the
 # other families are drawn in gray
-HIGHLIGHT = {"Simulated": "#257de0", "NATOPS": "#f47230", "Salinas": "#00b894"}
-OTHER = "#9c9c9c"
+HIGHLIGHT = {"Simulated": "#257de0", "NATOPS": "#e24d8b", "Salinas": "#f2a600"}
+OTHER = "#8a8a8a"
 INK2 = "#666666"
-SAFE, EARLY_ZONE = "#0aac23", "#dc3c3d"  # status colours, washed
+# zones, the colours of the result tables: teal below the diagonal (the
+# criterion over-estimates the error), vermilion above, deeper with the
+# distance to the diagonal, up to ZONE_ALPHA at ZONE_DECADES decades
+SAFE, EARLY_ZONE = "#127c74", "#c93d1a"
+ZONE_ALPHA, ZONE_DECADES = 0.32, 6
 GROUPS = {
     "riemann": (
         ("riemann", "logdet", "power p=0.5", "power p=-0.5"),
@@ -205,12 +210,27 @@ def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
     return pd.DataFrame(rows)
 
 
+def zones(lim, n=400):
+    """RGBA background of a calibration panel on log axes ``lim`` x ``lim``:
+    white on the diagonal, teal below it and vermilion above it, deeper with
+    the number of decades between the error and the criterion."""
+    from matplotlib.colors import to_rgb
+
+    u = np.linspace(*np.log10(lim), n)
+    r = u[:, None] - u[None, :]  # log10(error / criterion), rows: error
+    a = ZONE_ALPHA * np.minimum(np.abs(r) / ZONE_DECADES, 1)
+    rgb = np.where((r < 0)[..., None], to_rgb(SAFE), to_rgb(EARLY_ZONE))
+    return np.concatenate([rgb, a[..., None]], axis=-1)
+
+
 def calibration(df, rows, path):
     """Criterion against true error, one row of panels per mean.
 
-    ``rows`` is a sequence of (mean, criteria). Green zone: the criterion
-    over-estimates the error, a stop is safe; red zone: the error is more
-    than EARLY times the criterion, a stop there is early.
+    ``rows`` is a sequence of (mean, criteria). Teal: the criterion
+    over-estimates the error, a stop is safe; vermilion: the error is larger
+    than the criterion, and a stop beyond the dashed line (EARLY times the
+    criterion) is early. The shade deepens with the distance to the
+    diagonal.
     """
     rows = [(m, c) for m, c in rows if m in set(df["mean"])]
     if not rows:
@@ -225,17 +245,31 @@ def calibration(df, rows, path):
         squeeze=False,
     )
     lim = (1e-16, 1e2)
-    x = np.geomspace(*lim, 50)
+    background = zones(lim)
+    edges = np.geomspace(*lim, len(background) + 1)
     families = set(df.loc[df["mean"].isin([m for m, _ in rows]), "family"])
     single = len(families) == 1
     for row, (mean, crits) in zip(axes, rows):
         d = df[(df["mean"] == mean) & (df["stop_val"] > 0)]
         for ax, crit in zip(row, crits):
-            ax.fill_between(x, lim[0], x, color=SAFE, alpha=0.08, lw=0)
-            ax.fill_between(
-                x, EARLY * x, lim[1], color=EARLY_ZONE, alpha=0.08, lw=0
+            # cells uniform in log scale (imshow would resample linearly)
+            ax.pcolormesh(
+                edges,
+                edges,
+                background,
+                shading="flat",
+                rasterized=True,
+                zorder=0,
             )
-            ax.plot(lim, lim, color=INK2, lw=0.6, ls="--", zorder=1)
+            ax.plot(lim, lim, color=INK2, lw=0.6, zorder=1)
+            ax.plot(
+                lim,
+                [EARLY * lim[0], EARLY * lim[1]],
+                color=EARLY_ZONE,
+                lw=0.6,
+                ls="--",
+                zorder=1,
+            )
             ax.text(3e-1, 1e-14, "safe", color=INK2, fontsize=6, ha="right")
             ax.text(1e-14, 1e-1, "early", color=INK2, fontsize=6, va="top")
             # gray families first, the highlighted ones on top
@@ -251,9 +285,9 @@ def calibration(df, rows, path):
                 ax.scatter(
                     p[crit],
                     p["dist_ref"],
-                    s=1.5,
+                    s=2.5,
                     color=color,
-                    alpha=0.5 if fam in HIGHLIGHT else 0.3,
+                    alpha=0.85 if fam in HIGHLIGHT else 0.5,
                     lw=0,
                     label=fam if fam in HIGHLIGHT else "other datasets",
                     rasterized=True,

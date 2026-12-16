@@ -509,9 +509,12 @@ the same figure for every mean and criterion of the tables.
   placement: auto,
   image("calibration_main.png", width: 100%),
   caption: [Criterion against true error at every iteration, one point per
-    iteration and run. Green: the criterion over-estimates the error, a stop
-    is safe; red: the error is more than ten times the criterion, a stop
-    there is early (as in the tables). Simulated, NATOPS and Salinas are
+    iteration and run. Teal, below the diagonal: the criterion
+    over-estimates the error, a stop is safe. Vermilion, above it: the error
+    exceeds the criterion; beyond the dashed line it is more than ten times
+    the criterion, and a stop there is early (as in the tables). The shade
+    deepens with the number of decades between the error and the criterion
+    (full after 6). The same holds for @fig-riemann to @fig-masked. Simulated, NATOPS and Salinas are
     highlighted, the other datasets are in gray. SPD and PSD runs of the
     Wasserstein mean are drawn together.],
 ) <fig-main>
