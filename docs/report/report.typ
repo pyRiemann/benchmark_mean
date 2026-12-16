@@ -192,52 +192,56 @@ iterations recommended for each mean are in @conclusion.
     (@tab-reco).],
 ) <tab-verdict>
 
-Those propositions are based on the following observations:
+Those propositions rest on five observations.
 
-- *Independence from the data.* A criterion with a unit, such as
-  $norm(M_k - M_(k-1))_F$, depends on the scale of the data. At
-  $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$ it stops after one
-  iteration in every run, far too early; on matrices scaled by $10^6$ it
-  never stops in a third of the runs; only at scale 1 does it behave
-  (`abs_update` rows of the tables of @results). Every recommended
-  criterion is unit-free, and the affine-invariant ones do not depend on
-  the conditioning of the data either (@tab-criteria).
-- *The affine-invariant step is calibrated.* The step length
-  $d_R (M_k, M_(k-1))$ never stops early at $"tol" >= 10^(-8)$, for any SPD
-  mean but Thompson's, on any dataset: at $"tol" = 10^(-8)$, 95~% of the
-  errors at the stop are below $0.8 dot "tol"$ (log-det, the worst case; at
-  most $4 dot "tol"$). The error being itself measured in $d_R$, part of
-  this agreement is by construction.
-- *Relative updates stop early on ill-conditioned data.* The relative
-  update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap to compute as the absolute update,
-  stops early in 4.5~% of the log-det runs and 9.6~% of the Wasserstein
-  runs at $10^(-8)$, and in every masked run. The Frobenius norm is
-  dominated by the largest eigenvalues and hides the changes of the small
-  ones, which the affine-invariant step weighs equally.
-- *Some defaults are short.* The default `maxiter` (50 for most means,
-  100 for the power, ALM and masked means) stops log-det before $10^(-8)$ on two of the application datasets (up
-  to 211 iterations), ALE on one of them (63), the fixed-rank Wasserstein mean
-  on PSD inputs (474), the masked means everywhere.
-- *Tolerance floor at $10^(-8)$.* The floor follows from rounding, not only
-  from the experiments. A matrix computed with backward-stable operations
-  (products, eigendecompositions) carries a perturbation $delta M$ with
-  $norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
-  and $c$ a modest constant. To first order,
-  since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
-  norm(delta M)_2$,
-  $ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
-    <= c sqrt(n) epsilon "cond"(M), $
-  and the bound is reached up to the constant when $delta M$ has a
-  component along the eigenvector of the smallest eigenvalue, which rounding
-  errors generally have. The error of a mean can thus be neither reached
-  nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
-  condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
-  floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
-  mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
-  slower iterations stall above it (@wasserstein, @datasets). With
-  condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
-  that stays above the floor with the margin of $"tol" \/ 10$ the protocol
-  needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
+A criterion with a unit, such as $norm(M_k - M_(k-1))_F$, depends on the
+scale of the data. At $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$
+it stops after one iteration in every run, far too early; on matrices
+scaled by $10^6$ it never stops in a third of the runs; only at scale 1
+does it behave (`abs_update` rows of the tables of @results). Every
+recommended criterion is unit-free, and the affine-invariant ones do not
+depend on the conditioning of the data either (@tab-criteria).
+
+The affine-invariant step length $d_R (M_k, M_(k-1))$ is calibrated: it
+never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
+on any dataset. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
+below $0.8 dot "tol"$ (log-det, the worst case; at most $4 dot "tol"$).
+The error being itself measured in $d_R$, part of this agreement is by
+construction.
+
+The relative update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as cheap
+to compute as the absolute update, stops early on ill-conditioned data: in
+4.5~% of the log-det runs and 9.6~% of the Wasserstein runs at
+$10^(-8)$, and in every masked run. The Frobenius norm is dominated by the
+largest eigenvalues and hides the changes of the small ones, which the
+affine-invariant step weighs equally.
+
+Some default values of `maxiter` are too small. The default (50 for most
+means, 100 for the power, ALM and masked means) stops log-det before
+$10^(-8)$ on two of the application datasets (up to 211 iterations), ALE
+on one of them (63), the fixed-rank Wasserstein mean on PSD inputs (474),
+and the masked means everywhere.
+
+The smallest usable tolerance is about $10^(-8)$, a floor that follows
+from rounding, not only from the experiments. A matrix computed with backward-stable operations
+(products, eigendecompositions) carries a perturbation $delta M$ with
+$norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
+and $c$ a modest constant. To first order,
+since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
+norm(delta M)_2$,
+$ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
+  <= c sqrt(n) epsilon "cond"(M), $
+and the bound is reached up to the constant when $delta M$ has a
+component along the eigenvector of the smallest eigenvalue, which rounding
+errors generally have. The error of a mean can thus be neither reached
+nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
+condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
+floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
+mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
+slower iterations stall above it (@wasserstein, @datasets). With
+condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
+that stays above the floor with the margin of $"tol" \/ 10$ the protocol
+needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 
 = Means and distances <means>
 
@@ -355,23 +359,33 @@ not a usable rule.
 
 = Evaluation of criteria <protocol>
 
-- *Runs.* Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
-  geometrically (ratio 1.5: 1, 2, 3, 4, 6, 9, 13, 19, ...). Three
-  repetitions per dataset configuration.
-- *Stop.* For a criterion $c$ and a tolerance $"tol"$, the rule stops at
-  the first sampled $k$ with $c(M_k) <= "tol"$. Its *quality* is the true
-  error there divided by $"tol"$; *early* means an error above
-  $10 dot "tol"$, *never* that the criterion never went below $"tol"$.
-  The table columns `p95` give the 95th percentile of error / tol.
-- *Oracle.* The ideal stop is the first $k$ with an error below $"tol"$:
-  the ratio of the two counts the extra iterations.
-- *Unmeasurable runs.* When the true error never goes below
-  $"tol" \/ 10$ (rounding floor, or a reference that has not converged),
-  the run says nothing at this tolerance and is left out.
-- *Invariance.* The Simulated grid scales the matrices by $10^(-12)$, $1$
-  and $10^6$ and sets their conditioning to $10^2$ or $10^6$: an
-  affine-invariant mean should not notice, a good criterion should not
-  either.
+Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
+geometrically with ratio 1.5 (1, 2, 3, 4, 6, 9, 13, 19, ...), three times
+per dataset configuration. For a criterion $c$ and a tolerance $"tol"$, the
+rule stops at the first sampled $k$ with $c(M_k) <= "tol"$, written $k^*$.
+The quality of the stop is the true error there divided by the tolerance,
+$q = e_(k^*) \/ "tol"$ with $e_k = d_R (M_k, M_"ref")$, and each run falls,
+at each tolerance, in the first of these outcomes whose condition holds:
+
+$ "outcome" = cases(
+  "unmeasurable" & "if" min_k e_k > "tol" \/ 10,
+  "never" & "if" c(M_k) > "tol" "for every sampled" k,
+  "early" & "if" q > 10,
+  "within" 10 dot "tol" quad & "if" 1 < q <= 10,
+  "below tol" & "if" q <= 1,
+) $ <eq-outcome>
+
+A run is unmeasurable when its true error never goes below $"tol" \/ 10$,
+because of the rounding floor or of a reference that has not converged: it
+says nothing at this tolerance and is left out. The columns `p95` of the
+tables give the 95th percentile of $q$ over the measurable runs that stop.
+The ideal stop, or oracle, is the first $k$ with $e_k <= "tol"$, written
+$k^circle.small$; the ratio $k^* \/ k^circle.small$ counts the extra
+iterations.
+
+The Simulated grid scales the matrices by $10^(-12)$, $1$ and $10^6$ and
+sets their conditioning to $10^2$ or $10^6$: an affine-invariant mean
+should not notice, and a good criterion should not either.
 
 @algo-eval replays a rule offline, from the recorded trajectories.
 
@@ -384,19 +398,21 @@ not a usable rule.
       + run Algorithm 1 with `tol` $= 0$, `maxiter` $= k$; record $c(M_k)$ and $e_k = d_R (M_k, M_"ref")$
     + *end*
     + *if* $min_k e_k > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
-    + $k^* <-$ first $k$ with $c(M_k) <= "tol"$; *never* if there is none
-    + quality $<- e_(k^*) \/ "tol"$; *early* if quality $> 10$
+    + $k^* <-$ first $k$ with $c(M_k) <= "tol"$; never if there is none
+    + $q <- e_(k^*) \/ "tol"$, outcome by Equation @eq-outcome
     + oracle $k^circle.small <-$ first $k$ with $e_k <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
   ],
 ) <algo-eval>
 
 In the tables of @results (SPD inputs), each cell has one mark per
-dataset family (#family-legend), then the 95th percentile of error / tol
+dataset family (#family-legend), then the 95th percentile of $q$
 over all the datasets, in bold red when it is 10 or more. The colour of a
-mark says how the rule stops on that family: #sq("good") every measurable run stops, below
-`tol`; #sq("fair") every run stops, none early; #sq("some") some runs
-never stop or stop early; #sq("poor") 10~% of the runs or more never stop
-or stop early; #sq("empty") no measurable run.
+mark says how the rule stops on that family, with the outcomes of
+Equation @eq-outcome: #sq("good") every measurable
+run stops below `tol`; #sq("fair") every measurable run stops below or
+within $10 dot "tol"$; #sq("some") some runs never stop or stop early;
+#sq("poor") 10~% of the runs or more never stop or stop early;
+#sq("empty") no measurable run.
 
 = Datasets <datasets>
 
@@ -502,7 +518,7 @@ the same figure for every mean and criterion of the tables.
 #figure(
   placement: auto,
   crit-table("riemann"),
-  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of error / tol over all the datasets (@protocol).],
+  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of $q$, the error over `tol`, over all the datasets (@protocol).],
 ) <tab-riemann>
 
 #figure(
@@ -556,7 +572,7 @@ affine-invariant one. The relative update stops early in 9.6~% of the runs
 at $10^(-8)$; the whitened gradient (`residual`, not in the table) and the step length never
 do (95~% below $1.7 dot "tol"$ and $0.1 dot "tol"$).
 
-*Rounding floor of the log/exp iteration.* Without the `rank` parameter,
+The log/exp iteration has a rounding floor. Without the `rank` parameter,
 `mean_wasserstein` iterates with `log_map_wasserstein` and
 `exp_map_wasserstein`, which apply `invsqrtm(M)` and solve a Lyapunov
 equation in $M$. Rounding is amplified by about $"cond"(M)$: at condition
@@ -569,10 +585,10 @@ log/exp iteration are unmeasurable for this reason, and 133 of 873 over
 all datasets at $10^(-8)$, against 18 for the factor iteration. On the Tennessee Eastman covariances
 (condition number $2 dot 10^(10)$) the log/exp iteration stalls at
 $d_R approx 2.7$ from its reference, the factor iteration reaches
-$6 dot 10^(-9)$. *Proposal for pyRiemann:* use the factor iteration for
-SPD inputs too.
+$6 dot 10^(-9)$. The factor iteration is therefore proposed for SPD inputs
+too.
 
-*PSD inputs.* On rank-deficient inputs, only the fixed-rank mean with the
+On rank-deficient (PSD) inputs, only the fixed-rank mean with the
 rank of the data converges reliably; there, the relative BW gradient is
 calibrated (95~% of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
 $7.9 dot "tol"$; 0.8~% early at $10^(-6)$), but needs up to 474
@@ -635,31 +651,33 @@ backtracking, and neither mean breaks down any more.
 The numbers below, and @fig-masked, are from job 1057815, whose reference is the mean
 after 20000 iterations (rounding floor $10^(-11)$).
 
-- *keep = 0.8.* Every electrode pair is observed together in at least one
-  group. The descent converges linearly: the median $d_R$ to the
-  reference is $10^(-4)$ ($n = 100$) and $2.5 dot 10^(-5)$ ($n = 576$)
-  after 94 iterations, and reaches the rounding floor by 316 iterations.
-  The gradient norm (equal to the affine-invariant update for this
-  descent) stops at $"tol" = 10^(-8)$ with a median error of $0.36 dot
-  "tol"$ (95th percentile $7 dot "tol"$), after up to 474 iterations: the
-  default `maxiter=100` is short.
-- *keep = 0.5.* 61 of the 231 electrode pairs are never observed
-  together. The convergence is still linear, but slow: rate about
-  $0.998$ ($n = 100$) and $0.9965$ ($n = 576$) per iteration, the mean
-  being ill-conditioned (smallest eigenvalue about $10^(-4)$). The error
-  is then hundreds of times the gradient norm (600 and 285 times, of the
-  order of $1 \/ (1 - rho)$), and every criterion stops early: 95th percentile of the error
-  between $126 dot "tol"$ and $480 dot "tol"$. Reaching an error of
-  $10^(-8)$ takes about 8000 iterations on $n = 100$. With the default
-  `maxiter=100`, the mean is still at $d_R approx 0.6$ ($n = 100$) and
-  $0.2$ ($n = 576$) from its limit.
-- The relative update stops $10^3$ to $10^5$ times too early: the update
-  concentrates on the small eigenvalues, invisible in the Frobenius norm.
-  The direction of master does not vanish at the minimiser and cannot
-  serve as a criterion.
+With keep = 0.8, every electrode pair is observed together in at least one
+group. The descent converges linearly: the median $d_R$ to the
+reference is $10^(-4)$ ($n = 100$) and $2.5 dot 10^(-5)$ ($n = 576$)
+after 94 iterations, and reaches the rounding floor by 316 iterations.
+The gradient norm (equal to the affine-invariant update for this
+descent) stops at $"tol" = 10^(-8)$ with a median error of $0.36 dot
+"tol"$ (95th percentile $7 dot "tol"$), after up to 474 iterations: the
+default `maxiter=100` is short.
 
-*Recommendation.* Keep the gradient norm with $"tol" = 10^(-8)$ and raise
-`maxiter` to at least 500. When the masks leave pairs of electrodes never
+With keep = 0.5, 61 of the 231 electrode pairs are never observed
+together. The convergence is still linear, but slow: rate about
+$0.998$ ($n = 100$) and $0.9965$ ($n = 576$) per iteration, the mean
+being ill-conditioned (smallest eigenvalue about $10^(-4)$). The error
+is then hundreds of times the gradient norm (600 and 285 times, of the
+order of $1 \/ (1 - rho)$), and every criterion stops early: 95th percentile of the error
+between $126 dot "tol"$ and $480 dot "tol"$. Reaching an error of
+$10^(-8)$ takes about 8000 iterations on $n = 100$. With the default
+`maxiter=100`, the mean is still at $d_R approx 0.6$ ($n = 100$) and
+$0.2$ ($n = 576$) from its limit.
+
+In every run, the relative update stops $10^3$ to $10^5$ times too early: the update
+concentrates on the small eigenvalues, invisible in the Frobenius norm.
+The direction of master does not vanish at the minimiser and cannot
+serve as a criterion.
+
+The recommendation is to keep the gradient norm with $"tol" = 10^(-8)$ and
+to raise `maxiter` to at least 500. When the masks leave pairs of electrodes never
 observed together, the gradient norm underestimates the error by
 $1 \/ (1 - rho)$: a stop on $Delta_k hat(rho) \/ (1 - hat(rho)) <= "tol"$,
 with $hat(rho) = Delta_k \/ Delta_(k-1)$ the observed contraction of the
@@ -667,23 +685,23 @@ update $Delta_k$, is a candidate, not benchmarked here.
 
 = Limits <limits>
 
-- *Reference.* The true error is measured against the same mean run for
-  500 iterations (20000 for the masked means). A mean that has not
-  converged by then (Thompson) cannot be judged below its reference error.
-- *One metric.* The error is affine-invariant on SPD inputs for every mean,
-  including the Wasserstein ones, whose natural metric weighs small
-  eigenvalues less.
-- *Sampling.* Stops are located on the geometric grid of $k$ (ratio 1.5):
-  the extra iterations are known within a factor 1.5.
-- *Versions.* pyRiemann master at commit `49fad2b`; masked means rerun from
-  `bugfix/maskedmean-riemann-gradient` at `0dcfa45`; benchopt runs of one
-  dataset configuration per SLURM task, merged with `benchopt merge`.
-- *Compute.* 3704 CPU hours charged on the Margaret cluster (normal
-  partition), 29.0 kWh and 970 gCO2e as estimated by GA4HPC (8.6 W per
-  core, PUE 1.56, 33.44 gCO2e/kWh; Lannelongue, Grealey and Inouye,
-  _Advanced Science_ 8(12), 2100707, 2021). About 6.8 kWh of it went to
-  the 27 tasks that hung in `make_gaussian_blobs` before they were
-  cancelled. The analysis, run on a laptop, is not counted.
+The true error is measured against the same mean run for 500 iterations
+(20000 for the masked means): a mean that has not converged by then, such
+as Thompson's, cannot be judged below its reference error. The error is
+the affine-invariant distance on SPD inputs for every mean, including the
+Wasserstein ones, whose natural metric weighs small eigenvalues less. The
+stops are located on the geometric grid of $k$ (ratio 1.5), so the extra
+iterations are known within a factor 1.5.
+
+The runs use pyRiemann master at commit `49fad2b`, the masked means being
+rerun from `bugfix/maskedmean-riemann-gradient` at `0dcfa45`. Each SLURM
+task runs benchopt on one dataset configuration, and the results are
+merged with `benchopt merge`. The runs took 3704 CPU hours charged on the
+Margaret cluster (normal partition), 29.0 kWh and 970 gCO2e as estimated
+by GA4HPC (8.6 W per core, PUE 1.56, 33.44 gCO2e/kWh; Lannelongue, Grealey
+and Inouye, _Advanced Science_ 8(12), 2100707, 2021). About 6.8 kWh of it
+went to the 27 tasks that hung in `make_gaussian_blobs` before they were
+cancelled. The analysis, run on a laptop, is not counted.
 
 = Conclusion and recommendations <conclusion>
 
