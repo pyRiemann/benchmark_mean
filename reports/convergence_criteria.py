@@ -201,9 +201,17 @@ def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
                     row[f"early {tol:.0e}"] = (
                         f"{r['early_pct']:.0f}" if ok else "-"
                     )
+                    v = r["err_over_tol_95"]
+                    # two digits, to tell 1.3 from 1; exponent below 0.01
                     row[f"p95 {tol:.0e}"] = (
-                        f"{r['err_over_tol_95']:.1g}"
-                        if ok and np.isfinite(r["err_over_tol_95"])
+                        (
+                            "-"
+                            if not np.isfinite(v)
+                            else f"{v:.2g}"
+                            if v >= 0.01
+                            else f"{v:.1e}"
+                        )
+                        if ok
                         else "-"
                     )
                 rows.append(row)

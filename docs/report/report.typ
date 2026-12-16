@@ -38,6 +38,11 @@
 
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
+// 95th percentile of q in the result tables: dark green up to 1, light
+// green below 10, bold red from 10 (AA contrast on white, the two greens
+// 17 apart in OKLab)
+#let q-good = rgb("#004f45")
+#let q-fair = rgb("#118578")
 
 // Squares of the result tables: teal / vermilion, checked for colour-blind
 // readers (dataviz validator, worst pair Delta E 8.5)
@@ -48,7 +53,8 @@
   poor: rgb("#c93d1a"),
   empty: white,
 )
-#let sq(c) = box(width: 5pt, height: 5pt, baseline: -0.5pt, fill: sq-fill.at(c), stroke: 0.3pt + rgb("#8c8c8c"))
+#let mk-stroke(c) = if c == "empty" { 0.45pt + rgb("#5f5f5f") } else { 0.3pt + rgb("#8c8c8c") }
+#let sq(c) = box(width: 5pt, height: 5pt, baseline: -0.5pt, fill: sq-fill.at(c), stroke: mk-stroke(c))
 #let families = ("Simulated", "RiemannianGaussian", "BNCI2014_001", "TEP", "BreizhCrops", "Salinas", "NATOPS")
 // one shape per family, in the order of `families`: the shape says the
 // family, the fill the category
@@ -56,7 +62,7 @@
 #let mk(f, c: "empty") = {
   let s = 6pt
   let fill = sq-fill.at(c)
-  let stroke = 0.3pt + rgb("#8c8c8c")
+  let stroke = mk-stroke(c)
   let shape = shapes.at(families.position(x => x == f))
   let tri(..pts) = polygon(fill: fill, stroke: stroke, ..pts.pos().map(((x, y)) => (x * s, y * s)))
   let body = if shape == "square" { square(size: 0.84 * s, fill: fill, stroke: stroke) }
@@ -86,6 +92,25 @@
   if calc.max(never, early) >= 10 { "poor" } else if never > 0 or early > 0 { "some" } else if float(r.err_over_tol_max) <= 1 { "good" } else { "fair" }
 }
 
+// Rows of the decision for each mean (key: mean|psd): the criterion
+// recommended in @tab-reco, in bold, and the current rule of pyRiemann,
+// with a dagger, when the tables have them (the Wasserstein, ALE, ALM, BMP
+// and cheap rules are not among the benchmarked criteria)
+#let decision = (
+  "riemann|False": (rec: "residual", cur: "residual"),
+  "logdet|False": (rec: "dist_update", cur: "abs_update"),
+  "power p=0.5|False": (rec: "residual", cur: "residual"),
+  "power p=-0.5|False": (rec: "residual", cur: "residual"),
+  "wasserstein|False": (rec: "dist_update", cur: none),
+  "wasserstein_rank rank=full|False": (rec: "dist_update", cur: none),
+  "wasserstein_rank rank=data|True": (rec: "grad_bw", cur: none),
+  "thompson|False": (rec: none, cur: "abs_update"),
+  "ale|False": (rec: "dist_update", cur: none),
+  "alm|False": (rec: "rel_update", cur: none),
+  "bmp|False": (rec: "rel_update", cur: none),
+  "cheap|False": (rec: "rel_update", cur: none),
+)
+
 // Table of one group, from data/headline.csv and data/summary.csv
 // (reports/convergence_criteria.py)
 #let crit-table(group) = {
@@ -99,21 +124,27 @@
     // the next ones
     let key = r.mean + "|" + r.psd
     if key != prev and prev != none {
-      cells.push(table.hline(stroke: 0.4pt + rgb("#b0b0b0")))
+      cells.push(table.hline(stroke: 0.5pt + rgb("#707070")))
     }
     j = if key == prev { j + 1 } else { 0 }
     prev = key
     let parts = r.mean.split(" ").map(raw) + if r.psd == "True" { ([PSD inputs],) } else { () }
     cells.push(if j < parts.len() { parts.at(j) } else { [] })
-    cells.push(raw(r.crit))
+    let dec = decision.at(key, default: (rec: none, cur: none))
+    let rec = r.crit == dec.rec
+    let w = if rec { "bold" } else { "regular" }
+    cells.push(text(weight: w, raw(r.crit)) + if r.crit == dec.cur { [~†] })
     for (tol, col) in (("0.0001", "1e-04"), ("1e-06", "1e-06"), ("1e-08", "1e-08")) {
       let squares = families.map(f => {
         let s = by-family.at((r.mean, r.psd, r.crit, tol, f).join("|"), default: none)
         if s == none { h(6pt) } else { mk(f, c: category(s)) }
       })
       let p95 = r.at("p95 " + col)
-      let worse = p95 not in ("-", "nan", "") and float(p95) >= 10
-      let num = if p95 == "-" { [–] } else if worse { text(fill: bad, weight: "bold", fmt(p95)) } else { fmt(p95) }
+      // colour from the unrounded value, so that 1.04 is not taken for 1
+      let x = by-family.at((r.mean, r.psd, r.crit, tol, "all").join("|")).err_over_tol_95
+      let num = if p95 == "-" { [–] }
+        else if float(x) >= 10 { text(fill: bad, weight: "bold", fmt(p95)) }
+        else { text(fill: if float(x) <= 1 { q-good } else { q-fair }, weight: w, fmt(p95)) }
       cells.push(box(stack(dir: ltr, spacing: 0.5pt, ..squares)) + h(2pt) + box(width: 2.8em, align(right, num)))
     }
   }
@@ -371,9 +402,14 @@ should not notice, and a good criterion should not either.
   ],
 ) <algo-eval>
 
-In the tables of @results (SPD inputs), each cell has one mark per
+In the tables of @results (SPD inputs, but for the last block of
+@tab-wasserstein), each cell has one mark per
 dataset family (#family-legend), then the 95th percentile of $q$
-over all the datasets, in bold red when it is 10 or more. The colour of a
+over all the datasets, in #text(fill: q-good)[dark green] up to 1, in
+#text(fill: q-fair)[light green] below 10 and in #text(fill: bad,
+weight: "bold")[bold red] from 10. The row of the criterion recommended
+for each mean in @tab-reco is in bold, and † marks the current rule of
+pyRiemann when it is one of the criteria of the table. The colour of a
 mark says how the rule stops on that family, with the outcomes of
 Equation @eq-outcome: #sq("good") every measurable
 run stops below `tol`; #sq("fair") every measurable run stops below or
@@ -485,7 +521,7 @@ the same figure for every mean and criterion of the tables.
 #figure(
   placement: auto,
   crit-table("riemann"),
-  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of $q$, the error over `tol`, over all the datasets (@protocol).],
+  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of $q$, the error over `tol`, over all the datasets (@protocol), in #text(fill: q-good)[dark green] up to 1, #text(fill: q-fair)[light green] below 10, #text(fill: bad, weight: "bold")[bold red] from 10. Bold: the recommended criterion; †: the current rule.],
 ) <tab-riemann>
 
 #figure(
@@ -528,7 +564,7 @@ data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
 #figure(
   placement: auto,
   crit-table("wasserstein"),
-  caption: [Same as @tab-riemann, Wasserstein means, without and with the `rank` parameter.],
+  caption: [Same as @tab-riemann, Wasserstein means, without and with the `rank` parameter. The fixed-rank mean is also run on PSD inputs (`rank=data`), where the step length and the error are relative BW distances.],
 ) <tab-wasserstein>
 
 `mean_wasserstein` stops on $norm(J)_F$, $J$ the Wasserstein gradient,
@@ -555,7 +591,8 @@ $d_R approx 2.7$ from its reference, the factor iteration reaches
 $6 dot 10^(-9)$. The factor iteration is therefore proposed for SPD inputs
 too.
 
-On rank-deficient (PSD) inputs, only the fixed-rank mean with the
+On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only
+the fixed-rank mean with the
 rank of the data converges reliably; there, the relative BW gradient is
 calibrated (95~% of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
 $7.9 dot "tol"$; 0.8~% early at $10^(-6)$), but needs up to 474
