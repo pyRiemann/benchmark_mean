@@ -18,7 +18,7 @@ eeg = [
 ]
 
 [tool.uv.sources]
-pyriemann = { git = "https://github.com/pyRiemann/pyRiemann", branch = "master" }
+pyriemann = { git = "https://github.com/sylvchev/pyRiemann", branch = "feature/mean-callback" }
 
 [tool.ruff]
 line-length = 79

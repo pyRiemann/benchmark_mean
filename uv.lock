@@ -89,7 +89,7 @@ eeg = [
 [package.metadata]
 requires-dist = [
     { name = "benchopt", specifier = ">=1.11.0" },
-    { name = "pyriemann", git = "https://github.com/pyRiemann/pyRiemann?branch=master" },
+    { name = "pyriemann", git = "https://github.com/sylvchev/pyRiemann?branch=feature%2Fmean-callback" },
 ]
 
 [package.metadata.requires-dev]
@@ -1999,7 +1999,7 @@ wheels = [
 [[package]]
 name = "pyriemann"
 version = "0.13.dev0"
-source = { git = "https://github.com/pyRiemann/pyRiemann?branch=master#49fad2b186c4f41eadc51d1cbc8e36bf65483a82" }
+source = { git = "https://github.com/sylvchev/pyRiemann?branch=feature%2Fmean-callback#4686ecae67344219de5181f93a506756a36d08ac" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "array-api-extra" },
