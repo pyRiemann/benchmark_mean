@@ -97,6 +97,26 @@ def plot(out):
     t = np.trace(M_ref)
     Yx, Yref = cone(X / t), cone(M_ref / t)
     Yk = cone(np.stack([M[k] for k in (0, *GRID)]) / t)
+    # frame with the path (M_0 -> M_ref) horizontal, centred on the path
+    e1 = (Yref - Yk[0]) / np.linalg.norm(Yref - Yk[0])
+    e3 = np.cross(e1, (0, 1, 0))
+    e3 /= np.linalg.norm(e3)
+    R = np.stack([e1, np.cross(e3, e1), e3], axis=1)
+    centre, length = (Yk[0] + Yref) / 2, np.linalg.norm(Yref - Yk[0])
+
+    def rot(P):
+        return (np.asarray(P) - centre) @ R
+
+    # box around the path, deep enough below it to reach the cone wall
+    lo = np.array([-0.7, -1.05, -1.05]) * length
+    hi = np.array([0.7, 1.05, 0.35]) * length
+
+    def clip(P):
+        P = rot(P)
+        P[~np.all((P >= lo) & (P <= hi), axis=-1)] = np.nan
+        return P
+
+    Yx, Yk, Yref = clip(Yx), rot(Yk), rot(Yref)
 
     plt.rcParams.update(
         {
@@ -124,22 +144,21 @@ def plot(out):
     col_dist = RULES[1][3]
     ax = fig.add_subplot(gs[0], projection="3d")
     ax.computed_zorder = False
-    # the cone up to the 90th percentile of the trace, inputs inside it
-    zmax = np.quantile(Yx[:, 2], 0.9)
-    a, h = np.meshgrid(np.linspace(0, 2 * np.pi, 61), np.linspace(0, zmax, 9))
-    ax.plot_wireframe(
-        h * np.cos(a),
-        h * np.sin(a),
-        h,
-        color="#d4d4d4",
-        lw=0.3,
-        rstride=1,
-        cstride=4,
+    # the cone a11 a22 > a12^2: translucent surface and circular sections
+    h, a = np.meshgrid(
+        np.linspace(0.05, 2, 120), np.linspace(0, 2 * np.pi, 73)
     )
-    inside = Yx[:, 2] <= zmax
-    ax.scatter(
-        *Yx[inside].T, s=4, color=OTHER, alpha=0.35, lw=0, depthshade=False
+    S = clip(np.stack([h * np.cos(a), h * np.sin(a), h], axis=-1))
+    ax.plot_surface(
+        *np.moveaxis(S, -1, 0), color="#bdbdbd", alpha=0.12, lw=0, shade=False
     )
+    a = np.linspace(0, 2 * np.pi, 200)
+    for h in np.linspace(0.3, 1.2, 10):
+        circle = np.stack(
+            [h * np.cos(a), h * np.sin(a), np.full_like(a, h)], -1
+        )
+        ax.plot(*clip(circle).T, color="#b0b0b0", lw=0.4)
+    ax.scatter(*Yx.T, s=5, color=OTHER, alpha=0.4, lw=0, depthshade=False)
     ax.plot(*Yk.T, color=INK2, lw=0.8, marker="o", ms=2, zorder=4)
     # the error of a stop is its distance to the reference
     ax.plot(
@@ -169,21 +188,20 @@ def plot(out):
         depthshade=False,
         zorder=7,
     )
-    ax.text(*Yk[0], "  $M_0$", fontsize=6, color=INK, ha="left")
-    ax.text(
-        *Yref, "$M_\\mathrm{ref}$      ", fontsize=6, color=INK, ha="right"
-    )
+    ax.text(*Yk[0], "$M_0$\n", fontsize=6, color=INK, ha="center")
+    ax.text(*Yref, "$M_\\mathrm{ref}$\n\n", fontsize=6, color=INK, ha="center")
     ax.text(
         *(Yk[1 + stops[0]] + Yref) / 2,
-        r"  $e_{k^*}$",
+        "\n$e_{k^*}$",
         fontsize=6,
         color=INK,
-        ha="left",
+        ha="center",
+        va="top",
     )
-    ax.set_title("(a) iterates in the SPD cone", pad=0)
-    ax.view_init(elev=12, azim=-60)
-    ax.set(xlim=(-zmax, zmax), ylim=(-zmax, zmax), zlim=(0, zmax))
-    ax.set_box_aspect((1, 1, 1), zoom=1.25)
+    ax.set_title("(a) iterates in the SPD cone (zoom)", pad=0)
+    ax.view_init(elev=20, azim=-75)
+    ax.set(xlim=(lo[0], hi[0]), ylim=(lo[1], hi[1]), zlim=(lo[2], hi[2]))
+    ax.set_box_aspect(hi - lo, zoom=1.15)
     ax.grid(False)
     for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
         axis.set_ticks([])

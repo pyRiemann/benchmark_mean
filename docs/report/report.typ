@@ -149,10 +149,13 @@ iterations recommended for each mean are in @conclusion.
     $2 times 2$ from the Simulated generator (scale $10^(-12)$, condition
     number 1, seed 0). The mean is run with `tol = 0` for $k$ iterations, $k$
     on the grid of @algo-eval, and for 500 iterations for the reference
-    $M_"ref"$. (a) Inputs (in gray), iterates and $M_"ref"$ in the SPD cone,
-    in the coordinates $((a_11 - a_22) \/ 2, a_12, (a_11 + a_22) \/ 2)$ of a
+    $M_"ref"$. (a) Iterates and $M_"ref"$ in the SPD cone, in the
+    coordinates $((a_11 - a_22) \/ 2, a_12, (a_11 + a_22) \/ 2)$ of a
     $2 times 2$ symmetric matrix, where the cone $a_11 a_22 > a_12^2$ is
-    circular; drawn up to the 90th percentile of the trace. (b) The error
+    circular: zoom on the path, turned to run horizontally, with the inputs
+    near it (in gray) and the cone below it (surface and circular
+    sections). The log-det iterates move on a straight line in these
+    coordinates, to 0.5~% of its length. (b) The error
     and the criteria of two rules at each $k$ of the grid. The current rule
     of `mean_logdet`, the absolute update with $"tol" = 10^(-4)$, stops at
     $k^* = 1$ with an error $7 dot 10^3$ times `tol`: on data scaled by
