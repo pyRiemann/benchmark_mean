@@ -1,9 +1,12 @@
-# benchmark_mean
+# Benchmark repository for iterative means of positive-definite matrices
 
-Benchopt benchmark for mean of positive-definite matrices.
+`Benchopt` is a package to simplify and make more transparent and reproducible
+the comparisons of optimization algorithms.
+For positive-definite matrices, some means are closed-form, while others are
+iterative, and their convergence properties must be benchmarked.
 
-It compares the convergence and the stopping criteria of the iterative means
-of [pyRiemann](https://github.com/pyRiemann/pyRiemann) (Riemann, log-det,
+This repo compares the convergence and the stopping criteria of the iterative
+means of [pyRiemann](https://github.com/pyRiemann/pyRiemann) (Riemann, log-det,
 Wasserstein, Thompson, power, ALE, ALM, BMP, cheap, masked) across numbers
 of matrices, dimensions, conditionings and scale factors, on SPD and PSD
 inputs, simulated and real EEG covariances
