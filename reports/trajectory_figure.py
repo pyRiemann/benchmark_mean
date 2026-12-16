@@ -2,38 +2,48 @@
 
     python -m reports.trajectory_figure docs/report/trajectory.png
 
-The log-det mean of 500 SPD matrices of size 2 x 2 from the Simulated
+The Riemannian mean of 500 SPD matrices of size 2 x 2 from the Simulated
 generator (seed 0) is run with ``tol=0`` for k iterations, k on the grid of
 the benchmark, as in Algorithm 2 of the report. Left: the inputs, the
 iterates and the reference mean in the SPD cone, drawn exactly (a 2 x 2
-symmetric matrix has three coordinates, no embedding is needed). Right: the
-error and the criteria of two rules along the iterations. One second on a
-laptop.
+symmetric matrix has three coordinates, no embedding is needed), the
+iterates joined by the affine-invariant geodesics the iteration moves along.
+Right: the error and the criteria of two rules along the iterations. One
+second on a laptop.
+
+The mean starts from one of the inputs, not from the Euclidean mean: on
+these data the Euclidean mean differs from the Riemannian mean almost only
+by a scalar factor, so that the path from it is a straight ray (bent by
+0.1 % of its length); from the input X_2, the first step is a geodesic arc
+that bows by a quarter of its length.
 """
 
 import argparse
 import warnings
+from itertools import pairwise
 
 import numpy as np
 from pyriemann.geometry.distance import distance_riemann
-from pyriemann.geometry.mean import mean_logdet
+from pyriemann.geometry.geodesic import geodesic_riemann
+from pyriemann.geometry.mean import mean_riemann
 
 from reports.dataset_figure import get_data
 
-# 2 x 2 matrices, to draw them without embedding; condition 1 centres the
-# cloud on the axis of the cone (the log-det mean is affine-equivariant, so
-# the trajectory and the error do not depend on scale and cond)
+# 2 x 2 matrices, to draw them without embedding; condition 10 puts the
+# mean off the axis of the cone (the Riemannian mean is affine-equivariant,
+# so the error does not depend on scale and cond)
 CONFIG = {
     "n_matrices": 500,
     "n_channels": 2,
     "scale": 1e-12,
-    "cond": 1.0,
+    "cond": 1e1,
     "sigma": 1.0,
     "kernel": "none",
 }
 GRID = (1, 2, 3, 4, 6, 9, 13, 19, 28, 42, 63)  # iterations of the benchmark
 REF_ITER = 500
-# (label, criterion, tol, colour): current and recommended rule of logdet
+# (label, criterion, tol, colour): a rule with a unit (that of the log-det
+# and Thompson means) and the recommended one
 RULES = (
     ("absolute update, tol = 1e-4", "abs", 1e-4, "#c93d1a"),
     ("step length, tol = 1e-8", "dist", 1e-8, "#127c74"),
@@ -41,11 +51,11 @@ RULES = (
 INK, INK2, OTHER = "#191919", "#666666", "#9c9c9c"
 
 
-def trajectory(X):
+def trajectory(X, init):
     """Iterates M_k for k = 0 and the grid, criteria at the grid, M_ref."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "Convergence not reached")
-        mean = lambda k: mean_logdet(X, tol=0, maxiter=k)
+        mean = lambda k: mean_riemann(X, tol=0, maxiter=k, init=init)
         M = {0: mean(0)}
         crit = {"abs": [], "dist": []}
         for k in GRID:
@@ -86,9 +96,11 @@ def stop(c, tol):
 
 def plot(out):
     import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d import proj3d
 
     X = get_data("simulated", **CONFIG)["X"]
-    M, M_ref, err, crit = trajectory(X)
+    # an input whose geodesic to the mean is visibly curved
+    M, M_ref, err, crit = trajectory(X, X[1])
     stops = [stop(crit[c], tol) for _, c, tol, _ in RULES]
     for (label, _, tol, _), i in zip(RULES, stops):
         print(f"{label}: k* = {GRID[i]}, error / tol = {err[i] / tol:.3g}")
@@ -97,9 +109,24 @@ def plot(out):
     t = np.trace(M_ref)
     Yx, Yref = cone(X / t), cone(M_ref / t)
     Yk = cone(np.stack([M[k] for k in (0, *GRID)]) / t)
-    # frame with the path (M_0 -> M_ref) horizontal, centred on the path
+    # each step moves along the geodesic from M_k to M_k+1 (a few steps
+    # between the later points of the grid, too short to see)
+    ks = (0, *GRID)
+    arc = np.linspace(0, 1, 40)
+    Ya = cone(
+        np.concatenate(
+            [
+                np.stack([geodesic_riemann(M[a], M[b], s) for s in arc])
+                for a, b in pairwise(ks)
+            ]
+        )
+        / t
+    )
+    # frame with the path (M_0 -> M_ref) horizontal, centred on the path,
+    # and its bend in the plane of the drawing, upwards
     e1 = (Yref - Yk[0]) / np.linalg.norm(Yref - Yk[0])
-    e3 = np.cross(e1, (0, 1, 0))
+    bend = (Ya - Yk[0]) - np.outer((Ya - Yk[0]) @ e1, e1)
+    e3 = bend[np.argmax(np.linalg.norm(bend, axis=1))]
     e3 /= np.linalg.norm(e3)
     R = np.stack([e1, np.cross(e3, e1), e3], axis=1)
     centre, length = (Yk[0] + Yref) / 2, np.linalg.norm(Yref - Yk[0])
@@ -108,15 +135,15 @@ def plot(out):
         return (np.asarray(P) - centre) @ R
 
     # box around the path, deep enough below it to reach the cone wall
-    lo = np.array([-0.7, -1.05, -1.05]) * length
-    hi = np.array([0.7, 1.05, 0.35]) * length
+    lo = np.array([-0.62, -0.7, -0.55]) * length
+    hi = np.array([0.62, 0.7, 0.45]) * length
 
     def clip(P):
         P = rot(P)
         P[~np.all((P >= lo) & (P <= hi), axis=-1)] = np.nan
         return P
 
-    Yx, Yk, Yref = clip(Yx), rot(Yk), rot(Yref)
+    Yx, Yk, Ya, Yref = clip(Yx), rot(Yk), rot(Ya), rot(Yref)
 
     plt.rcParams.update(
         {
@@ -159,7 +186,8 @@ def plot(out):
         )
         ax.plot(*clip(circle).T, color="#b0b0b0", lw=0.4)
     ax.scatter(*Yx.T, s=5, color=OTHER, alpha=0.4, lw=0, depthshade=False)
-    ax.plot(*Yk.T, color=INK2, lw=0.8, marker="o", ms=2, zorder=4)
+    ax.plot(*Ya.T, color=INK2, lw=0.8, zorder=4)
+    ax.plot(*Yk.T, color=INK2, lw=0, marker="o", ms=2, zorder=4)
     # the error of a stop is its distance to the reference
     ax.plot(
         *np.stack([Yk[1 + stops[0]], Yref]).T,
@@ -188,20 +216,29 @@ def plot(out):
         depthshade=False,
         zorder=7,
     )
-    ax.text(*Yk[0], "$M_0$\n", fontsize=6, color=INK, ha="center")
-    ax.text(*Yref, "$M_\\mathrm{ref}$\n\n", fontsize=6, color=INK, ha="center")
-    ax.text(
-        *(Yk[1 + stops[0]] + Yref) / 2,
-        "\n$e_{k^*}$",
-        fontsize=6,
-        color=INK,
-        ha="center",
-        va="top",
-    )
     ax.set_title("(a) iterates in the SPD cone (zoom)", pad=0)
-    ax.view_init(elev=20, azim=-75)
+    ax.view_init(elev=12, azim=-82)
     ax.set(xlim=(lo[0], hi[0]), ylim=(lo[1], hi[1]), zlim=(lo[2], hi[2]))
     ax.set_box_aspect(hi - lo, zoom=1.15)
+
+    def label(P, text, dx, dy, **kw):
+        """Text offset in points from the projection of the 3D point P."""
+        x, y, _ = proj3d.proj_transform(*P, ax.get_proj())
+        ax.annotate(
+            text,
+            (x, y),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            fontsize=6,
+            color=INK,
+            **kw,
+        )
+
+    label(Yk[0], "$M_0$", 0, 4, ha="center", va="bottom")
+    label(Yref, "$M_\\mathrm{ref}$", -9, 0, ha="right", va="center")
+    label(
+        (Yk[1 + stops[0]] + Yref) / 2, "$e_{k^*}$", 1, -3, ha="left", va="top"
+    )
     ax.grid(False)
     for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
         axis.set_ticks([])
@@ -247,14 +284,16 @@ def plot(out):
     ax.annotate(
         f"stop at $k^* = {GRID[j]}$:\n$e_{{k^*}} = {sci(err[j] / RULES[1][2])}$ tol",
         (GRID[j], err[j]),
-        xytext=(-5, -5),
-        textcoords="offset points",
+        xytext=(GRID[j] + 7, err[j] / 5),
         fontsize=6,
         color=INK,
-        va="top",
-        ha="right",
+        va="center",
+        ha="left",
+        arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.5},
     )
-    ax.set_ylim(1e-25, 1e4)
+    ax.set_ylim(1e-28, 1e4)
+    ax.set_yticks(10.0 ** np.arange(0, -25, -4))
+    ax.minorticks_off()
     ax.set_xlabel("iteration $k$")
     ax.set_title("(b) error and criteria", pad=3)
     ax.grid(axis="y", color="#e7e7e7", lw=0.5)
@@ -272,7 +311,7 @@ def plot(out):
             marker="o",
             ms=2,
             lw=0.8,
-            label="iterates $M_k$ ($k$ on the grid)",
+            label="iterates $M_k$ ($k$ on the grid), geodesic steps",
         ),
         Line2D(
             [],

@@ -191,24 +191,12 @@ iterations recommended for each mean.
 #figure(
   placement: auto,
   image("trajectory.png", width: 100%),
-  caption: [The protocol on the log-det mean of 500 SPD matrices of size
-    $2 times 2$ from the Simulated generator (scale $10^(-12)$, condition
-    number 1, seed 0). The mean is run with `tol = 0` for $k$ iterations, $k$
-    on the grid of @algo-eval, and for 500 iterations for the reference
-    $M_"ref"$. (a) Iterates and $M_"ref"$ in the SPD cone, in the
-    coordinates $((a_11 - a_22) \/ 2, a_12, (a_11 + a_22) \/ 2)$ of a
-    $2 times 2$ symmetric matrix, where the cone $a_11 a_22 > a_12^2$ is
-    circular: zoom on the path, turned to run horizontally, with the inputs
-    near it (in gray) and the cone below it (surface and circular
-    sections). The log-det iterates move on a straight line in these
-    coordinates, to 0.5~% of its length. (b) The error
-    and the criteria of two rules at each $k$ of the grid. The current rule
-    of `mean_logdet`, the absolute update with $"tol" = 10^(-4)$, stops at
-    $k^* = 1$ with an error $7 dot 10^3$ times `tol`: on data scaled by
-    $10^(-12)$, its criterion is below `tol` from the first iteration. The
-    step length with $"tol" = 10^(-8)$ stops at $k^* = 42$ with an error
-    $0.3 dot "tol"$, whatever the scale; in (a), its stop (ring) lies on
-    $M_"ref"$.],
+  caption: [The protocol on the Riemannian mean of 500 SPD matrices of size
+    $2 times 2$. (a) Iterates and reference $M_"ref"$ in the SPD cone. (b)
+    Error and criteria of two rules along the iterations: the absolute
+    update with $"tol" = 10^(-4)$ stops at $k^* = 1$ with an error
+    $2 dot 10^3 dot "tol"$, the step length with $"tol" = 10^(-8)$ at
+    $k^* = 9$ with an error $0.04 dot "tol"$. Details in @fig-details.],
 ) <fig-trajectory>
 
 #figure(
@@ -798,6 +786,38 @@ upper bound.
 ) <tab-reco>
 
 #show: appendix
+
+= Figure 1 in detail <fig-details>
+
+The inputs of @fig-trajectory are 500 matrices of size $2 times 2$ from the
+Simulated generator (scale $10^(-12)$, condition number 10, seed 0). The
+Riemannian mean is run with `tol = 0` for $k$ iterations, $k$ on the grid
+of @algo-eval, and for 500 iterations for the reference $M_"ref"$
+(@protocol). It starts from one of the inputs, $X_2$, instead of the
+Euclidean mean: on these data the Euclidean mean differs from the
+Riemannian mean almost only by a scalar factor, so that the path from it is
+a straight ray, bent by 0.1~% of its length; from $X_2$, the first step is
+an arc that bows by a quarter of its length.
+
+Panel (a) draws the matrices in the coordinates
+$((a_11 - a_22) \/ 2, a_12, (a_11 + a_22) \/ 2)$ of a $2 times 2$
+symmetric matrix, where the SPD cone $a_11 a_22 > a_12^2$ is circular, so
+that no embedding is needed. It zooms on the path, turned to run
+horizontally with its bend upwards, with the inputs near it (in gray) and
+the cone (surface and circular sections). The iterates are joined by the
+affine-invariant geodesics along which the iteration moves,
+$M_(k+1) = M_k^(1\/2) exp(nu J_k) M_k^(1\/2)$ with $J_k$ the whitened
+gradient and $nu$ the step size of pyRiemann, so that the step length
+$d_R (M_(k+1), M_k)$ is the length of each arc. The dashed segment is the
+error of the first stop; the second stop (ring) lies on $M_"ref"$ to the
+eye.
+
+Panel (b) gives the error and the criteria of the two rules at each $k$ of
+the grid. The absolute update, the rule of the log-det and Thompson means,
+has the unit of the data: on data scaled by $10^(-12)$, it is below
+$"tol" = 10^(-4)$ from the first iteration, where the error is
+$2 dot 10^3$ times `tol`. The step length is unit-free and stops at
+$k^* = 9$ with an error $0.04 dot "tol"$, whatever the scale.
 
 = Equivariances of the means <equivariances>
 
