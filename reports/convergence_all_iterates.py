@@ -108,7 +108,7 @@ def run():
             warnings.simplefilter("ignore")
             crit, means = trace(method, X, w, N_ITER[method])
         error = _rel(means, means[-1])
-        case["converged"] = bool(crit["spread"][-1] < SPREAD_LIMIT)
+        case["converged"] = bool(crit["spread_iteration"][-1] < SPREAD_LIMIT)
         curves[tuple(case.values())] = dict(crit, error=error)
         for c, tol in itertools.product(CRITERIA, TOLS):
             k = stop(crit[c], tol)
@@ -119,7 +119,9 @@ def run():
                     tol=tol,
                     n_iter=np.nan if k is None else k + 1,
                     error=np.nan if k is None else error[k],
-                    spread=np.nan if k is None else crit["spread"][k],
+                    spread=np.nan
+                    if k is None
+                    else crit["spread_iteration"][k],
                 )
             )
     return pd.DataFrame(rows), curves
@@ -220,9 +222,10 @@ def figure(curves, path):
     ]
     styles = {
         "first": ("#2a78b5", "-"),
-        "max": ("#d9822b", "-"),
+        "spread_progression_max": ("#d9822b", "-"),
+        "spread_progression_mean": ("#b0458f", "-."),
         "mean": ("#3a9c5b", "-"),
-        "spread": ("#7f7f7f", "--"),
+        "spread_iteration": ("#7f7f7f", "--"),
         "error": ("#111111", ":"),
     }
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))

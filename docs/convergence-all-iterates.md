@@ -6,13 +6,16 @@ of pyRiemann master is the relative displacement of $M_0$ only. Which
 criterion guarantees that the returned mean is within `tol` of its limit?
 
 - **first**: $\|M_0^k - M_0^{k-1}\|_2 / \|M_0^{k-1}\|_2$, pyRiemann master;
-- **max**: $\max_i \|M_i^k - M_i^{k-1}\|_2 / \|M_i^{k-1}\|_2$, the first
-  version of pyRiemann#534;
+- **spread_progression_max** and **spread_progression_mean**: the largest and
+  the mean over $i$ of $\|M_i^k - M_i^{k-1}\|_2 / \|M_i^{k-1}\|_2$, the
+  progression of each iterate between two iterations, suggested by
+  qbarthelemy in the review of pyRiemann#534 (the largest is the first
+  version of pyRiemann#534);
 - **mean**: $\|\bar M^k - \bar M^{k-1}\|_2 / \|\bar M^{k-1}\|_2$, the
   displacement of what the functions return;
-- **spread**: $\max_i \|M_i^k - \bar M^k\|_2 / \|\bar M^k\|_2$, the distance
-  of the iterates to what the functions return, suggested by fph in the
-  review and adopted by pyRiemann#534.
+- **spread_iteration**: $\max_i \|M_i^k - \bar M^k\|_2 / \|\bar M^k\|_2$, the
+  spread of the iterates around what the functions return, at one iteration,
+  suggested by fph in the review and adopted by pyRiemann#534.
 
 ## Method
 
@@ -20,7 +23,7 @@ criterion guarantees that the returned mean is within `tol` of its limit?
 master one step at a time, with the same calls to pyRiemann inside a step
 (`tests/test_all_iterates.py`: same means as pyRiemann to $10^{-12}$). Each case
 runs 150 (ALM), 12 (BMP) or 25 (cheap) iterations; the last returned mean is
-the limit $M^*$. At each iteration we record the four criteria and the
+the limit $M^*$. At each iteration we record the five criteria and the
 **error** $\|\bar M^k - M^*\|_2 / \|M^*\|_2$, then read where pyRiemann's loop
 would stop for each criterion and tolerance. The inner means are those of the
 pyRiemann of the project environment, which stop on **first**.
@@ -50,11 +53,17 @@ stops: `outputs/convergence/stops.csv`.
    $2.5 \cdot 10^{-7}$, 25 times the tolerance. Without zero weights it is
    correct (errors at most $0.5$ `tol` for `tol` from $10^{-2}$ to
    $10^{-10}$).
-2. **max (first version of #534) is the most conservative.** Worst error over cases at
-   `tol=1e-8`: $3.7 \cdot 10^{-3}$ (ALM), $6.9 \cdot 10^{-4}$ (BMP) and
-   $1.3 \cdot 10^{-3}$ (cheap) times `tol`. It also bounds the spread
-   ($\le 0.33$ `tol` down to $10^{-10}$), so the iterates agree when it
-   stops. Its median number of iterations is that of master, or one more.
+2. **spread_progression_max and spread_progression_mean are the most
+   conservative.** Worst error over cases at `tol=1e-8`:
+   $3.7 \cdot 10^{-3}$ and $3.2 \cdot 10^{-3}$ (ALM), $6.9 \cdot 10^{-4}$
+   (BMP) and $1.3 \cdot 10^{-3}$ (cheap) times `tol`, for the max and the
+   mean; at most $0.50$ `tol` (ALM), $0.069$ `tol` (BMP) and $0.13$ `tol`
+   (cheap) for `tol` from $10^{-2}$ to $10^{-10}$. They also bound the spread
+   of the iterates ($\le 0.33$ `tol` for the max, $\le 0.48$ `tol` for the
+   mean, down to $10^{-10}$), so the iterates agree when they stop. Their
+   median number of iterations is that of master or one more for BMP and
+   cheap, up to two more for ALM; the mean saves one iteration over the max
+   in some cases.
 3. **mean (the returned mean) also guarantees the result, and halves the cost
    of ALM.** Worst error at `tol` from $10^{-2}$ to $10^{-10}$: $0.32$ `tol`
    (ALM); at `tol=1e-8`, $7.8 \cdot 10^{-4}$ `tol` (BMP) and
@@ -65,29 +74,47 @@ stops: `outputs/convergence/stops.csv`.
    disagree when it stops (ALM spread up to $6.7 \cdot 10^{3}$ `tol` at
    `tol=1e-8`), which does not affect the returned mean. For BMP and cheap, it
    saves one iteration at most, in median.
-4. **spread (#534) guarantees both the returned mean and the agreement of the
-   iterates, with the fewest iterations for BMP and cheap.** Worst error at
-   `tol` from $10^{-2}$ to $10^{-10}$: $0.50$ `tol` (ALM), $0.14$ `tol` (BMP)
-   and $0.28$ `tol` (cheap); with a zero first weight, BMP stops within
-   $0.035$ `tol` at `tol=1e-8`. By construction, the iterates agree to `tol`
-   when it stops. Its median number of iterations is at most that of master,
-   and one or two fewer than max; for BMP and cheap it is the smallest of the
-   four criteria, while mean needs half as many for ALM. With the inner means
-   of the branch of pyRiemann#534, which stop on the spread too (`PYTHONPATH`
-   pointing to a checkout of that branch), the worst ALM error at `tol=1e-10`
-   is $0.75$ `tol`, the value quoted in the review; the conclusions do not
-   change.
-5. **Below about $10^{-11}$, no criterion can guarantee `tol`.** At `tol=1e-12`
-   and `1e-14`, max, mean and spread return errors of 1.6 to 50 times `tol` (rounding,
-   condition number $10^6$), and in 18 to 54 % of the cases the criterion
-   never falls below $10^{-14}$ within the run, so that pyRiemann would stop
-   at `maxiter` with a warning. This concerns the default `tol=1e-14` of `mean_alm`.
+4. **spread_iteration (#534) guarantees both the returned mean and the
+   agreement of the iterates, with the fewest iterations for BMP and
+   cheap.** Worst error at `tol` from $10^{-2}$ to $10^{-10}$: $0.50$ `tol`
+   (ALM), $0.14$ `tol` (BMP) and $0.28$ `tol` (cheap); with a zero first
+   weight, BMP stops within $0.035$ `tol` at `tol=1e-8`. By construction, the
+   iterates agree to `tol` when it stops. Its median number of iterations is
+   at most that of master. Over the 1195 stops at `tol` from $10^{-2}$ to
+   $10^{-10}$, it stops one iteration before spread_progression_max in 95 %
+   of them and two before in 4 %, and one before spread_progression_mean in
+   94 % of them; for BMP and cheap it is the smallest of the five criteria,
+   while mean needs half as many for ALM. With the inner means of the branch
+   of pyRiemann#534, which stop on the spread too (`PYTHONPATH` pointing to a
+   checkout of that branch), the worst ALM error at `tol=1e-10` is $0.75$
+   `tol`, the value quoted in the review; the conclusions do not change.
+5. **When the spread is small and the progression large, the mean has
+   already converged.** The progression criteria measure the last step,
+   which is still large at the iteration where the iterates come together
+   (figure, middle and right): this is the iteration that spread_iteration
+   saves. Equal iterates are a fixed point of the three iterations, as the
+   mean of equal matrices is that matrix, so the iterates move little once
+   their spread is small. In the 239 cases, the error at the stop of
+   spread_iteration exceeds its spread only at the rounding floor (errors
+   below $5 \cdot 10^{-11}$), and it stays below $0.50$ `tol`: no case
+   stops early because the iterates agree while their mean still moves.
+6. **Below about $10^{-11}$, no criterion can guarantee `tol`.** At `tol=1e-12`
+   and `1e-14`, the progression criteria, mean and spread_iteration return
+   errors of 1.6 to 50 times `tol` (rounding, condition number $10^6$), and
+   in 18 to 54 % of the cases the criterion never falls below $10^{-14}$
+   within the run, so that pyRiemann would stop at `maxiter` with a warning.
+   This concerns the default `tol=1e-14` of `mean_alm`.
 
 ## Outcome for pyRiemann#534
 
-- pyRiemann#534 adopts **spread**, suggested by fph: like **max**, it fixes
-  the failure of master with a zero weight and guarantees that the iterates
-  agree when it stops, and it stops one or two iterations earlier.
+- pyRiemann#534 adopts **spread_iteration**, suggested by fph: it fixes the
+  failure of master with a zero weight, guarantees by construction that the
+  iterates agree when it stops, and stops one iteration before the
+  progression criteria.
+- **spread_progression_max** and **spread_progression_mean**, suggested by
+  qbarthelemy, also fix the failure, return the mean within $0.5$ `tol` of
+  its limit and bound the spread of the iterates. They wait for the iterates
+  to stop moving, one more iteration, that is $K$ more inner means.
 - **mean** would halve the iterations of ALM, but lets the iterates disagree
   when it stops.
 - The default `tol=1e-14` of `mean_alm` is below the attainable accuracy of

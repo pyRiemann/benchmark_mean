@@ -12,7 +12,13 @@ from pyriemann.geometry.base import invsqrtm, sqrtm
 from pyriemann.geometry.geodesic import geodesic_riemann
 from pyriemann.geometry.mean import mean_alm, mean_bmp, mean_logeuclid
 
-CRITERIA = ("first", "max", "mean", "spread")
+CRITERIA = (
+    "first",
+    "spread_progression_max",
+    "spread_progression_mean",
+    "mean",
+    "spread_iteration",
+)
 
 
 def _others(i, n_matrices):
@@ -85,10 +91,14 @@ def trace(method, X, w=None, n_iter=50):
     Returns
     -------
     crit : dict of ndarray, shape (n_iter,)
-        At iteration k (from 1), relative displacements in spectral norm:
-        "first" of M_0 (pyRiemann master), "max" over the M_i (first
-        version of #534), "mean" of the returned mean Mbar; and "spread",
-        the largest relative distance of the M_i^k to Mbar^k (#534).
+        At iteration k (from 1), in spectral norm: "first", the relative
+        displacement of M_0 (pyRiemann master); "spread_progression_max"
+        and "spread_progression_mean", the largest and the mean relative
+        displacement of the M_i (suggested by qbarthelemy in #534, the
+        largest being the first version of #534); "mean", the relative
+        displacement of the returned mean Mbar; and "spread_iteration", the
+        largest relative distance of the M_i^k to Mbar^k (suggested by fph,
+        adopted by #534).
     means : ndarray, shape (n_iter, n, n)
         Returned means Mbar^k, the arithmetic means of the iterates.
     """
@@ -100,10 +110,12 @@ def trace(method, X, w=None, n_iter=50):
     for k in range(n_iter):
         Mnew = step(M, w)
         Mbar_new = Mnew.mean(axis=0)
-        crit["first"][k] = _rel(Mnew[0], M[0])
-        crit["max"][k] = _rel(Mnew, M).max()
+        progression = _rel(Mnew, M)
+        crit["first"][k] = progression[0]
+        crit["spread_progression_max"][k] = progression.max()
+        crit["spread_progression_mean"][k] = progression.mean()
         crit["mean"][k] = _rel(Mbar_new, Mbar)
-        crit["spread"][k] = _rel(Mnew, Mbar_new).max()
+        crit["spread_iteration"][k] = _rel(Mnew, Mbar_new).max()
         M, Mbar = Mnew, Mbar_new
         means[k] = Mbar
     return crit, means

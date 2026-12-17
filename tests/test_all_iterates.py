@@ -44,4 +44,5 @@ def test_zero_first_weight_stops_bmp_early():
     w = np.r_[0, 1 + rs.rand(3)]
     crit, _ = trace("bmp", X, w, n_iter=6)
     assert crit["first"][1] < 1e-14
-    assert crit["max"][1] > 1e-6
+    assert crit["spread_progression_max"][1] > 1e-6
+    assert crit["spread_progression_mean"][1] > 1e-6
