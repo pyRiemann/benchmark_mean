@@ -11,6 +11,10 @@ CRITERIA = (
     "abs_update",
     "rel_update",
     "dist_update",
+    "first_update",
+    "spread_iteration",
+    "spread_progression_max",
+    "spread_progression_mean",
 )
 
 

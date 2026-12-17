@@ -5,7 +5,7 @@ from benchopt import BaseSolver
 from benchopt.stopping_criterion import StoppingCriterion
 from pyriemann.geometry.mean import mean_functions
 
-from benchmark_utils.criteria import is_pd
+from benchmark_utils.criteria import is_pd, stack_criteria
 
 
 class EveryIterate(StoppingCriterion):
@@ -66,10 +66,12 @@ class MeanSolver(BaseSolver):
         self.X, self.masks = X, masks
         self.mean = self.mean or self.name
         self.params = self.get_mean_params(X)
-        iterates = self._trajectory(self.ref_tol)
+        iterates, stack_crit = self._trajectory(self.ref_tol)
         self.ref_iter, self.M_ref = self._reference(iterates)
-        self.iterates = (
-            self._trajectory(self.tol) if self.tol > self.ref_tol else iterates
+        self.iterates, self.stack_crit = (
+            self._trajectory(self.tol)
+            if self.tol > self.ref_tol
+            else (iterates, stack_crit)
         )
 
     def call_mean(self, maxiter, **kwargs):
@@ -104,15 +106,38 @@ class MeanSolver(BaseSolver):
         early ends with its last iterate repeated, as the mean returns it for
         any larger ``maxiter``. A breakdown (an iterate not valid, NaN when
         the mean raises) ends the trajectory.
+
+        Returns
+        -------
+        means : list of ndarray, shape (n, n)
+            Iterates ``M_0, ..., M_K``.
+        stack_crit : list of dict
+            ``stack_criteria`` of the iterates that ALM, BMP and cheap pass to
+            the callback, for ``k >= 1``; empty dicts otherwise.
         """
-        iterates = [self._mean(0, tol)]
-        M = self._mean(self.ref_maxiter, tol, callback=iterates.append)
-        if len(iterates) <= self.ref_maxiter:  # returned early, or raised
-            iterates.append(M)
-        valid = [self._valid(M) for M in iterates]
-        return (
-            iterates[: valid.index(False) + 1] if False in valid else iterates
-        )
+        means, stack_crit, last = [self._mean(0, tol)], [{}], [self.X]
+
+        def record(M, iterates=None):
+            means.append(M)
+            if iterates is None:  # means other than ALM, BMP and cheap
+                stack_crit.append({})
+                return
+            stack_crit.append(stack_criteria(iterates, last[0]))
+            last[0] = iterates  # the last iterates only: K matrices each
+
+        M = self._mean(self.ref_maxiter, tol, callback=record)
+        if len(means) <= self.ref_maxiter:  # returned early, or raised
+            means.append(M)
+            # the iterates of the returned mean no longer move
+            stack_crit.append(
+                {
+                    c: v if c == "spread_iteration" else 0.0
+                    for c, v in stack_crit[-1].items()
+                }
+            )
+        valid = [self._valid(M) for M in means]
+        n = valid.index(False) + 1 if False in valid else len(means)
+        return means[:n], stack_crit[:n]
 
     def _reference(self, iterates):
         """Number of iterations and reference mean: the last valid iterate."""
@@ -133,6 +158,7 @@ class MeanSolver(BaseSolver):
         return {
             "M": self.iterates[k],
             "M_prev": self.iterates[k - 1] if k else None,
+            "stack_crit": self.stack_crit[k],
             "M_ref": self.M_ref,
             "ref_iter": self.ref_iter,
             "mean": self.mean,

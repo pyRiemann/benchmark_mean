@@ -21,6 +21,10 @@ CRITERIA = (
     "abs_update",
     "rel_update",
     "dist_update",
+    "first_update",
+    "spread_iteration",
+    "spread_progression_max",
+    "spread_progression_mean",
     "min_eig",
     "asym",
 )
@@ -91,6 +95,44 @@ def bw_gradient(X, M, rank=None):
     Y = _fixed_rank_factor(M, rank or n)
     Yx = _fixed_rank_factor(X, n)
     return _norm(Y - _closest_representative(Yx, Y).mean(axis=0)) / _norm(Y)
+
+
+def _rel_spectral(A, B):
+    """Relative distance in spectral norm, as the criteria of pyRiemann."""
+    norm = partial(np.linalg.norm, ord=2, axis=(-2, -1))
+    return norm(A - B) / norm(B)
+
+
+def stack_criteria(iterates, prev):
+    """Criteria of pyRiemann#534 on the iterates of ALM, BMP and cheap.
+
+    These means iterate on one matrix per input, ``M_i^k``, and return their
+    arithmetic mean ``Mbar^k``.
+
+    Parameters
+    ----------
+    iterates, prev : ndarray, shape (n_matrices, n, n)
+        Iterates ``M_i^k`` and ``M_i^{k-1}``, the input matrices for
+        ``k = 1``.
+
+    Returns
+    -------
+    crit : dict of float
+        In spectral norm, as pyRiemann: ``first_update``, the relative
+        displacement of ``M_0`` (pyRiemann master); ``spread_iteration``, the
+        largest relative distance of the ``M_i^k`` to ``Mbar^k`` (suggested
+        by fph, adopted by #534); ``spread_progression_max`` and
+        ``spread_progression_mean``, the largest and the mean relative
+        displacement of the ``M_i`` (suggested by qbarthelemy).
+    """
+    progression = _rel_spectral(iterates, prev)
+    spread = _rel_spectral(iterates, iterates.mean(axis=0))
+    return {
+        "first_update": float(progression[0]),
+        "spread_iteration": float(spread.max()),
+        "spread_progression_max": float(progression.max()),
+        "spread_progression_mean": float(progression.mean()),
+    }
 
 
 def fixed_point_residual(mean, X, M, p=None):
@@ -178,7 +220,16 @@ def masked_cost(X, masks, M):
 
 
 def criteria(
-    mean, X, M, M_prev, M_ref, spd=True, masks=None, p=None, rank=None
+    mean,
+    X,
+    M,
+    M_prev,
+    M_ref,
+    spd=True,
+    masks=None,
+    p=None,
+    rank=None,
+    stack_crit=None,
 ):
     """Candidate stopping criteria and true error of an iterate.
 
@@ -203,6 +254,9 @@ def criteria(
         Exponent of the power mean.
     rank : int | None
         Rank of the fixed-rank Wasserstein mean.
+    stack_crit : dict of float | None
+        ``stack_criteria`` of the iterates of ALM, BMP and cheap at this
+        iterate, computed by the solver, which keeps only the last iterates.
 
     Returns
     -------
@@ -225,6 +279,7 @@ def criteria(
     crit["min_eig"] = float(eigvals[0] / eigvals[-1])
     if spd and not is_pd(M):
         return crit  # loss of positive definiteness
+    crit.update(stack_crit or {})
 
     # affine-invariant geometry on SPD inputs, Bures-Wasserstein on PSD
     dist = distance_riemann if spd else partial(bw_distance, rank=rank)

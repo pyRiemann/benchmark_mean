@@ -17,9 +17,19 @@ class Objective(BaseObjective):
     def get_objective(self):
         return {"X": self.X, "masks": self.masks}
 
-    def evaluate_result(self, M, M_prev, M_ref, ref_iter, mean, params):
+    def evaluate_result(
+        self, M, M_prev, M_ref, ref_iter, mean, params, stack_crit
+    ):
         crit = criteria(
-            mean, self.X, M, M_prev, M_ref, self.spd, self.masks, **params
+            mean,
+            self.X,
+            M,
+            M_prev,
+            M_ref,
+            self.spd,
+            self.masks,
+            stack_crit=stack_crit,
+            **params,
         )
         # benchopt drops the runs whose monitored value is NaN ("diverged"):
         # monitor 0 after a breakdown to keep them
@@ -31,6 +41,7 @@ class Objective(BaseObjective):
         return {
             "M": eye,
             "M_prev": None,
+            "stack_crit": {},
             "M_ref": eye,
             "ref_iter": 0,
             "mean": "riemann",

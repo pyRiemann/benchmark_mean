@@ -11,6 +11,7 @@ from benchmark_utils.criteria import (
     criteria,
     fixed_point_residual,
     masked_residuals,
+    stack_criteria,
 )
 
 
@@ -41,7 +42,7 @@ def test_unit_free_criteria_scale_invariant():
         if key == "abs_update":
             assert crit_c[key] == pytest.approx(c * value, rel=1e-6)
         else:
-            assert crit_c[key] == pytest.approx(value, rel=1e-6)
+            assert crit_c[key] == pytest.approx(value, rel=1e-6, nan_ok=True)
 
 
 def test_criteria_of_the_symmetric_parts():
@@ -59,7 +60,29 @@ def test_criteria_of_the_symmetric_parts():
         np.linalg.norm(A) / np.linalg.norm(M + A)
     )
     assert expected.pop("asym") < 1e-15  # rounding of make_matrices
-    assert crit == pytest.approx(expected, rel=1e-9)
+    assert crit == pytest.approx(expected, rel=1e-9, nan_ok=True)
+
+
+def test_stack_criteria():
+    prev = make_matrices(3, 2, "spd", np.random.RandomState(0))
+    iterates = prev.copy()
+    iterates[1] = 3 * prev[1]  # only M_1 moves, by twice its norm
+    crit = stack_criteria(iterates, prev)
+    assert crit["first_update"] == 0
+    assert crit["spread_progression_max"] == pytest.approx(2)
+    assert crit["spread_progression_mean"] == pytest.approx(2 / 3)
+    equal = np.repeat(prev[:1], 3, axis=0)
+    assert stack_criteria(equal, prev)["spread_iteration"] < 1e-15
+
+
+def test_criteria_pass_the_stack_criteria():
+    # computed by the solver, which keeps only the last iterates
+    X = make_matrices(3, 2, "spd", np.random.RandomState(0))
+    M, M_ref = X[0], X.mean(axis=0)
+    stack = {"spread_iteration": 0.5}
+    crit = criteria("cheap", X, M, None, M_ref, stack_crit=stack)
+    assert crit["spread_iteration"] == 0.5
+    assert np.isnan(criteria("cheap", X, M, None, M_ref)["spread_iteration"])
 
 
 def _car(X):

@@ -145,8 +145,11 @@ returns:
 | `residual` | residual of the mean's own fixed-point equation in whitened coordinates (below) | yes | |
 | `cost_excess` | `F(M) / F(M_ref) - 1`, `F` = mean squared distance of the mean's own metric | yes | |
 | `abs_update` | `\|\| M_k - M_{k-1} \|\|_F` | no | `mean_logdet`, `mean_thompson` |
-| `rel_update` | `\|\| M_k - M_{k-1} \|\|_F / \|\| M_{k-1} \|\|_F` (`_compute_crit(Mnew - M, M)` of #429) | yes | `mean_alm`, `mean_bmp`, `mean_cheap` (spectral norm, on an internal iterate) |
+| `rel_update` | `\|\| M_k - M_{k-1} \|\|_F / \|\| M_{k-1} \|\|_F` (`_compute_crit(Mnew - M, M)` of #429) | yes | |
 | `dist_update` | step length, `d_R(M_k, M_{k-1})` on SPD inputs, `d_BW(M_k, M_{k-1}) / d_BW(M_{k-1}, 0)` on PSD inputs | yes | |
+| `first_update` | `\|\| M_0^k - M_0^{k-1} \|\|_2 / \|\| M_0^{k-1} \|\|_2`, on the iterates below | yes | `mean_alm`, `mean_bmp`, `mean_cheap` (pyRiemann master) |
+| `spread_iteration` | `max_i \|\| M_i^k - M_k \|\|_2 / \|\| M_k \|\|_2`, spread of the iterates around their mean (fph) | yes | `mean_alm`, `mean_bmp`, `mean_cheap` (pyRiemann#534) |
+| `spread_progression_max`, `spread_progression_mean` | max and mean over `i` of `\|\| M_i^k - M_i^{k-1} \|\|_2 / \|\| M_i^{k-1} \|\|_2`, progression of each iterate (qbarthelemy) | yes | |
 | `min_eig` | `lambda_min(M) / lambda_max(M)`, loss of positive definiteness | yes | |
 | `ref_iter` | iterations of `M_ref`, below `ref_maxiter` after a breakdown | | |
 | `monitor` | `dist_ref`, 0 after a breakdown (monitored by benchopt) | | |
@@ -258,6 +261,11 @@ attribute `kernels` (only `none` by default: SPD inputs).
   uses its defaults (`tol=1e-14`, `maxiter=100`), so that its inner means
   are accurate to `1e-14`, and its trajectory ends where it stops;
 - `bmp` runs only for `n_matrices <= 6` (factorial cost of the recursion);
+- `alm`, `bmp` and `cheap` iterate on one matrix per input, `M_i^k`, and
+  return their arithmetic mean `M_k`: their callback also gets these
+  iterates (branch `feature/mean-callback` of the fork), from which the
+  solver computes `first_update` and the spread criteria at each iterate,
+  keeping only the last iterates (`K` matrices);
 - `wasserstein` (inductive, full rank) needs `M^{-1/2}`: it skips common
   kernels, whose mean is singular from its initialization (the arithmetic
   mean), and breaks down on independent kernels when the barycenter is
