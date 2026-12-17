@@ -77,12 +77,28 @@ B5. **Figures.** Keep the redesign of branch `feature/figure-redesign`
 
 ## C. ALM, BMP and cheap with the criteria of #534
 
-To fill from jobs 1060605-1060608. The study (239 cases) already gives:
-`spread_iteration` never stops early (error at most 0.50 `tol` for `tol`
-from 1e-2 to 1e-10); the progression criteria stop one iteration later in
-94-95 % of the stops, with smaller errors; `first_update` fails with a zero
-first weight. The benchmark adds real datasets for cheap (BNCI2014_001,
-NATOPS, Salinas, BreizhCrops, RiemannianGaussian, TEP).
+Jobs 1060605-1060608: ALM and BMP on Simulated (54 runs each), cheap on the
+seven families (873 runs); 0.80 kWh, 27 gCO2e, 103 CPU hours charged. The
+135 failed tasks are the PSD configurations, where the three means are
+skipped and benchopt exits without results.
+
+On these data, without zero weights, every criterion on the iterates is
+calibrated for BMP and cheap at every tolerance from 1e-4 to 1e-10: none
+stops early, and the 95th percentile of error / `tol` at 1e-8 is 0.04 (BMP)
+and 0.005 (cheap) for each of them. `spread_iteration` stops one iteration
+before the progression criteria and `first_update`, on every family (median
+3 instead of 4 at 1e-8). For ALM, the criteria on the iterates are
+calibrated down to 1e-8 (p95 0.8, median 17 to 18 iterations), and the
+update criteria of the returned mean stop after 9 to 10 iterations (p95 1.2
+for `rel_update`, 0.8 for `dist_update`); at 1e-10 every criterion stops
+early in 8 to 11 % of the ALM runs, the drift of the reference (B2). For
+cheap, TEP is unmeasurable below 1e-6. The zero-weight failure of
+`first_update` only shows in the study, whose weights include zeros.
+
+Proposal: recommend `spread_iteration` for the three means, as
+pyRiemann#534 does, with `tol = 1e-8` and the default `maxiter`; for ALM,
+state that a criterion on the returned mean halves the iterations but lets
+the iterates disagree when it stops.
 
 ## D. Editorial changes, once B is settled
 
@@ -101,7 +117,8 @@ NATOPS, Salinas, BreizhCrops, RiemannianGaussian, TEP).
   study page, the `#todo` removed.
 - @limits: the grid sentence removed; the drift of B2; the code (pyRiemann
   fork `feature/mean-callback`, b45a0d5); the footprint of the runs behind
-  the results (12-16: 9.51 kWh, 318 gCO2e, 1206 CPU hours; 12-17: to add)
+  the results (12-16: 9.51 kWh, 318 gCO2e, 1206 CPU hours; 12-17: 0.80 kWh, 27 gCO2e,
+  103 CPU hours)
   and of the whole study, the 12-14 grid included (3704 CPU hours,
   29.0 kWh, 970 gCO2e).
 - @conclusion: the five observations with the new numbers (step length
