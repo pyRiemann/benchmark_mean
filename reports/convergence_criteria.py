@@ -93,15 +93,22 @@ def own(crit, mean):
 
 
 def load(paths):
+    """Results of benchopt in ``paths`` (files or directories). The runs
+    (dataset, solver, repetition) of a later path replace the same runs of
+    earlier ones as a whole, such as a rerun of some means."""
     files = []
     for p in map(Path, paths):
         files += sorted(p.rglob("*.parquet")) if p.is_dir() else [p]
     cols = ["dataset_name", "solver_name", "idx_rep", "stop_val"]
     df = pd.concat(
-        pd.read_parquet(f).filter(regex="^(objective_|" + "|".join(cols) + ")")
-        for f in files
+        pd.read_parquet(f)
+        .filter(regex="^(objective_|" + "|".join(cols) + ")")
+        .assign(source=i)
+        for i, f in enumerate(files)
     )
     df.columns = df.columns.str.removeprefix("objective_")
+    last = df.groupby(cols[:3])["source"].transform("max")
+    df = df[df["source"] == last].drop(columns="source")
     df["mean"] = df["solver_name"].map(mean_label)
     df["family"] = df["dataset_name"].str.split("[").str[0]
     return df.drop_duplicates(
