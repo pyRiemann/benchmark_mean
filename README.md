@@ -21,6 +21,14 @@ compares stopping criteria on all iterates of `mean_alm`, `mean_bmp` and
 `mean_cheap` ([pyRiemann#534](https://github.com/pyRiemann/pyRiemann/pull/534)),
 outside benchopt: `uv run python -m reports.convergence_all_iterates`.
 
+## Report
+
+The report *Revisiting the stopping criteria of iterative means*, which
+recommends a criterion, a tolerance and a `maxiter` for each mean, is
+attached as a PDF to the release
+[report-2026-12-17](https://github.com/pyRiemann/benchmark_mean/releases/tag/report-2026-12-17).
+Its sources are in [docs/report](docs/report).
+
 ## Install
 
 Dependencies are managed by [uv](https://docs.astral.sh/uv/)
