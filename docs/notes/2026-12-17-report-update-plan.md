@@ -78,9 +78,14 @@ B5. **Figures.** Keep the redesign of branch `feature/figure-redesign`
 ## C. ALM, BMP and cheap with the criteria of #534
 
 Jobs 1060605-1060608: ALM and BMP on Simulated (54 runs each), cheap on the
-seven families (873 runs); 0.80 kWh, 27 gCO2e, 103 CPU hours charged. The
+seven families (873 runs). Footprint by GA4HPC (L. Lannelongue, J. Grealey
+and M. Inouye, "Green Algorithms: Quantifying the Carbon Footprint of
+Computation", Advanced Science 8(12), 2100707, 2021,
+doi:10.1002/advs.202100707), configuration 592f8af (8.6 W per core,
+PUE 1.56, 33.44 gCO2e/kWh): 0.80 kWh, 27 gCO2e, 103 CPU hours charged. The
 135 failed tasks are the PSD configurations, where the three means are
-skipped and benchopt exits without results.
+skipped and benchopt exits without results (no traceback in their logs).
+The results of the other means are unchanged by the new loader.
 
 On these data, without zero weights, every criterion on the iterates is
 calibrated for BMP and cheap at every tolerance from 1e-4 to 1e-10: none
@@ -91,7 +96,9 @@ before the progression criteria and `first_update`, on every family (median
 calibrated down to 1e-8 (p95 0.8, median 17 to 18 iterations), and the
 update criteria of the returned mean stop after 9 to 10 iterations (p95 1.2
 for `rel_update`, 0.8 for `dist_update`); at 1e-10 every criterion stops
-early in 8 to 11 % of the ALM runs, the drift of the reference (B2). For
+early in 7.9 to 10.5 % of the ALM runs, presumably because of the drift of
+the reference (B2): in the calibration figure these stops have a criterion
+near 1e-12 and an error near 1e-9. For
 cheap, TEP is unmeasurable below 1e-6. The zero-weight failure of
 `first_update` only shows in the study, whose weights include zeros.
 
@@ -114,7 +121,10 @@ the iterates disagree when it stops.
   sentence each; the measurability of B1.
 - @results: every table and figure from the new data; the text of each
   mean; @alm rewritten around the four criteria of #534, with a link to the
-  study page, the `#todo` removed.
+  study page, the `#todo` removed; the calibration figure of ALM, BMP and
+  cheap with `rel_update`, `first_update`, `spread_iteration` and
+  `spread_progression_max` instead of the three update criteria (the
+  regenerated figure still shows the latter).
 - @limits: the grid sentence removed; the drift of B2; the code (pyRiemann
   fork `feature/mean-callback`, b45a0d5); the footprint of the runs behind
   the results (12-16: 9.51 kWh, 318 gCO2e, 1206 CPU hours; 12-17: 0.80 kWh, 27 gCO2e,
