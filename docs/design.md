@@ -265,7 +265,11 @@ attribute `kernels` (only `none` by default: SPD inputs).
   return their arithmetic mean `M_k`: their callback also gets these
   iterates (branch `feature/mean-callback` of the fork), from which the
   solver computes `first_update` and the spread criteria at each iterate,
-  keeping only the last iterates (`K` matrices);
+  keeping only the last iterates (`K` matrices). `bmp` and `cheap` run 50
+  iterations, their default `maxiter`: they converge within 25, after which
+  rounding moves the mean of the iterates steadily, as equal iterates are
+  all fixed points (`2 10^-9` in 500 iterations for `bmp` on Simulated, 16
+  channels, condition number `10^6`), which would shift `M_ref`;
 - `wasserstein` (inductive, full rank) needs `M^{-1/2}`: it skips common
   kernels, whose mean is singular from its initialization (the arithmetic
   mean), and breaks down on independent kernels when the barycenter is
