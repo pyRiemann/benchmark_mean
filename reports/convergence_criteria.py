@@ -4,8 +4,9 @@ For every run (dataset, mean, repetition), criterion and tolerance, the
 rule ``criterion <= tol`` stops at the first sampled iteration below it;
 its quality is the true error there (``dist_ref``), compared with ``tol``
 and with the oracle stop (first iteration with an error below ``tol``).
-Runs whose error never goes below ``tol / 10`` (rounding floor of the
-error or of the reference) are counted as unmeasurable at that tolerance.
+Runs whose rounding floor, the median error over the last tenth of their
+iterates, is above ``tol / 10`` are counted as unmeasurable at that
+tolerance.
 
     uv run python -m reports.convergence_criteria RESULTS [RESULTS ...]
 
@@ -116,6 +117,16 @@ def load(paths):
     )
 
 
+def floor(err):
+    """Rounding floor of the error of one run: the median over the last
+    tenth of its iterates. The minimum would catch lucky dips, and the
+    reference itself, the last iterate."""
+    err = err[np.isfinite(err)]
+    if not len(err):
+        return np.nan
+    return float(np.median(err[-int(np.ceil(len(err) / 10)) :]))
+
+
 def stops(df):
     rows = []
     keys = ["dataset_name", "solver_name", "idx_rep"]
@@ -131,7 +142,7 @@ def stops(df):
             # grad_riemann is undefined on PSD inputs only
             "psd": bool(run["grad_riemann"].isna().all()),
             "broke": bool((run["monitor"] == 0).any()),
-            "floor": np.nanmin(err) if np.isfinite(err).any() else np.nan,
+            "floor": floor(err),
             "k_max": k.max(),
         }
         for crit in CRITERIA:

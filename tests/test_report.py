@@ -1,6 +1,8 @@
+import numpy as np
 import pandas as pd
+import pytest
 
-from reports.convergence_criteria import load
+from reports.convergence_criteria import floor, load
 
 
 def _results(solver, n_iter, dist_ref):
@@ -30,3 +32,12 @@ def test_load_keeps_the_runs_of_the_last_path(tmp_path):
     assert cheap["stop_val"].tolist() == [0, 1, 2, 3]
     assert (cheap["dist_ref"] == 2.0).all()
     assert len(df[df["mean"] == "riemann"]) == 6
+
+
+def test_floor_is_the_median_error_of_the_last_iterates():
+    # the error stalls at 1e-9 with a lucky dip, and the last iterate is the
+    # reference: the minimum would say 0
+    err = np.r_[np.geomspace(1, 1e-9, 10), np.full(89, 1e-9), 0.0]
+    err[95] = 1e-13
+    assert floor(err) == pytest.approx(1e-9)
+    assert np.isnan(floor(np.full(5, np.nan)))
