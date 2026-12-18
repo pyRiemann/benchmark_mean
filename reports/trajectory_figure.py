@@ -3,8 +3,8 @@
     python -m reports.trajectory_figure docs/report/trajectory.png
 
 The Riemannian mean of 500 SPD matrices of size 2 x 2 from the Simulated
-generator (seed 0) is run with ``tol=0`` for k iterations, k on the grid of
-the benchmark, as in Algorithm 2 of the report. Left: the inputs, the
+generator (seed 0) is run with ``tol=0``, every iterate recorded up to the
+30th, as in Algorithm 2 of the report. Left: the inputs, the
 iterates and the reference mean in the SPD cone, drawn exactly (a 2 x 2
 symmetric matrix has three coordinates, no embedding is needed), the
 iterates joined by the affine-invariant geodesics the iteration moves along.
@@ -14,7 +14,7 @@ second on a laptop.
 The mean starts from one of the inputs, not from the Euclidean mean: on
 these data the Euclidean mean differs from the Riemannian mean almost only
 by a scalar factor, so that the path from it is a straight ray (bent by
-0.1 % of its length); from the input X_2, the first step is a geodesic arc
+0.1 % of its length); from the input X_1, the first step is a geodesic arc
 that bows by a quarter of its length.
 """
 
@@ -40,7 +40,9 @@ CONFIG = {
     "sigma": 1.0,
     "kernel": "none",
 }
-GRID = (1, 2, 3, 4, 6, 9, 13, 19, 28, 42, 63)  # iterations of the benchmark
+# every iteration, as in the benchmark; the error reaches its floor by 25,
+# and some later steps are exactly 0, out of a log axis
+ITERS = tuple(range(1, 31))
 REF_ITER = 500
 # (label, criterion, tol, colour): a rule with a unit (that of the log-det
 # and Thompson means) and the recommended one
@@ -52,18 +54,18 @@ INK, INK2, OTHER = "#191919", "#666666", "#9c9c9c"
 
 
 def trajectory(X, init):
-    """Iterates M^k for k = 0 and the grid, criteria at the grid, M_ref."""
+    """Iterates M^k for k = 0 and ITERS, their criteria, M_ref."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "Convergence not reached")
         mean = lambda k: mean_riemann(X, tol=0, maxiter=k, init=init)
         M = {0: mean(0)}
         crit = {"abs": [], "dist": []}
-        for k in GRID:
+        for k in ITERS:
             M[k], prev = mean(k), mean(k - 1)
             crit["abs"].append(np.linalg.norm(M[k] - prev))
             crit["dist"].append(distance_riemann(M[k], prev))
         M_ref = mean(REF_ITER)
-    err = np.array([distance_riemann(M[k], M_ref) for k in GRID])
+    err = np.array([distance_riemann(M[k], M_ref) for k in ITERS])
     return M, M_ref, err, {c: np.array(v) for c, v in crit.items()}
 
 
@@ -90,7 +92,7 @@ def sci(x):
 
 
 def stop(c, tol):
-    """Index in GRID of the first k with c(M^k) <= tol (Algorithm 2)."""
+    """Index in ITERS of the first k with c(M^k) <= tol (Algorithm 2)."""
     return int(np.argmax(c <= tol)) if (c <= tol).any() else None
 
 
@@ -103,15 +105,14 @@ def plot(out):
     M, M_ref, err, crit = trajectory(X, X[1])
     stops = [stop(crit[c], tol) for _, c, tol, _ in RULES]
     for (label, _, tol, _), i in zip(RULES, stops):
-        print(f"{label}: k* = {GRID[i]}, error / tol = {err[i] / tol:.3g}")
+        print(f"{label}: k* = {ITERS[i]}, error / tol = {err[i] / tol:.3g}")
 
     # unit trace of the reference: the drawing does not depend on the scale
     t = np.trace(M_ref)
     Yx, Yref = cone(X / t), cone(M_ref / t)
-    Yk = cone(np.stack([M[k] for k in (0, *GRID)]) / t)
-    # each step moves along the geodesic from M^k to M^(k+1) (a few steps
-    # between the later points of the grid, too short to see)
-    ks = (0, *GRID)
+    Yk = cone(np.stack([M[k] for k in (0, *ITERS)]) / t)
+    # each step moves along the geodesic from M^k to M^(k+1)
+    ks = (0, *ITERS)
     arc = np.linspace(0, 1, 40)
     Ya = cone(
         np.concatenate(
@@ -251,14 +252,14 @@ def plot(out):
         axis.pane.set_edgecolor("#e7e7e7")
 
     ax = fig.add_subplot(gs[2])
-    ax.semilogy(GRID, err, color=INK, lw=1.2, marker="o", ms=2.5)
+    ax.semilogy(ITERS, err, color=INK, lw=1.2, marker="o", ms=2.5)
     for (_, c, tol, col), i in zip(RULES, stops):
         ax.semilogy(
-            GRID, crit[c], color=col, lw=0.8, ls="--", marker="o", ms=2
+            ITERS, crit[c], color=col, lw=0.8, ls="--", marker="o", ms=2
         )
         ax.axhline(tol, color=col, lw=0.6, ls=":")
         ax.text(
-            GRID[-1],
+            ITERS[-1],
             tol * 2,
             f"tol = $10^{{{np.log10(tol):.0f}}}$",
             fontsize=6,
@@ -267,7 +268,7 @@ def plot(out):
             va="bottom",
         )
         ax.plot(
-            GRID[i],
+            ITERS[i],
             err[i],
             "o",
             ms=6,
@@ -278,8 +279,8 @@ def plot(out):
         )
     i, j = stops
     ax.annotate(
-        f"stop at $k^* = {GRID[i]}$: $e(M^{{k^*}}) = {sci(err[i] / RULES[0][2])}$ tol",
-        (GRID[i], err[i]),
+        f"stop at $k^* = {ITERS[i]}$: $e(M^{{k^*}}) = {sci(err[i] / RULES[0][2])}$ tol",
+        (ITERS[i], err[i]),
         xytext=(0, 5),
         textcoords="offset points",
         fontsize=6,
@@ -287,9 +288,10 @@ def plot(out):
         va="bottom",
     )
     ax.annotate(
-        f"stop at $k^* = {GRID[j]}$:\n$e(M^{{k^*}}) = {sci(err[j] / RULES[1][2])}$ tol",
-        (GRID[j], err[j]),
-        xytext=(GRID[j] + 7, err[j] / 5),
+        f"stop at $k^* = {ITERS[j]}$:\n$e(M^{{k^*}}) = {sci(err[j] / RULES[1][2])}$ tol",
+        (ITERS[j], err[j]),
+        # between the two tolerances, where no curve passes after k*
+        xytext=(ITERS[j] + 3, 1e-6),
         fontsize=6,
         color=INK,
         va="center",
@@ -316,7 +318,7 @@ def plot(out):
             marker="o",
             ms=2,
             lw=0.8,
-            label="iterates $M^k$ ($k$ on the grid), geodesic steps",
+            label="iterates $M^k$, geodesic steps",
         ),
         Line2D(
             [],

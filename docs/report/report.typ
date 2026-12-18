@@ -196,7 +196,7 @@ iterations recommended for each mean.
     Error and criteria of two rules along the iterations: the absolute
     update with $"tol" = 10^(-4)$ stops at $k^* = 1$ with an error
     $2 dot 10^3 dot "tol"$, the step length with $"tol" = 10^(-8)$ at
-    $k^* = 9$ with an error $0.04 dot "tol"$. Details in @fig-details.],
+    $k^* = 8$ with an error $0.2 dot "tol"$. Details in @fig-details.],
 ) <fig-trajectory>
 
 #figure(
@@ -818,9 +818,9 @@ upper bound.
 
 The inputs of @fig-trajectory are 500 matrices of size $2 times 2$ from the
 Simulated generator (scale $10^(-12)$, condition number 10, seed 0). The
-Riemannian mean is run with `tol = 0` for $k$ iterations, $k$ on the grid
-of @algo-eval, and for 500 iterations for the reference $M_"ref"$
-(@protocol). It starts from one of the inputs, $X_1$, instead of the
+Riemannian mean is run once with `tol = 0` for 500 iterations, every
+iterate recorded, and $M_"ref"$ is the last (@protocol); the figure shows
+the first 30, by which the error has reached its floor. It starts from one of the inputs, $X_1$, instead of the
 Euclidean mean: on these data the Euclidean mean differs from the
 Riemannian mean almost only by a scalar factor, so that the path from it is
 a straight ray, bent by 0.1~% of its length; from $X_1$, the first step is
@@ -839,12 +839,12 @@ length $d_R (M^(k+1), M^k)$ is the length of each arc. The dashed segment is the
 error of the first stop; the second stop (ring) lies on $M_"ref"$ to the
 eye.
 
-Panel (b) gives the error and the criteria of the two rules at each $k$ of
-the grid. The absolute update, the rule of the log-det and Thompson means,
+Panel (b) gives the error and the criteria of the two rules at each $k$.
+The absolute update, the rule of the log-det and Thompson means,
 has the unit of the data: on data scaled by $10^(-12)$, it is below
 $"tol" = 10^(-4)$ from the first iteration, where the error is
 $2 dot 10^3$ times `tol`. The step length is unit-free and stops at
-$k^* = 9$ with an error $0.04 dot "tol"$, whatever the scale.
+$k^* = 8$ with an error $0.16 dot "tol"$, whatever the scale.
 
 = Equivariances of the means <equivariances>
 
