@@ -173,11 +173,11 @@
 Every iterative mean of pyRiemann stops when a criterion falls below `tol`,
 or after `maxiter` iterations. This report benchmarks six stopping criteria
 on the eleven iterative means of pyRiemann (@means, @strategies). Each mean
-is run with `tol = 0`, its iterates are recorded on a geometric grid of
-iteration counts, and each criterion is replayed afterwards to see whether
-it would have stopped the mean at the right time: with a true error,
-measured against the same mean run for 500 iterations, close to `tol`, and
-without running much longer than needed (@fig-trajectory, @protocol). The
+is run once with `tol = 0`, every iterate is recorded, and each criterion
+is replayed afterwards to see whether it would have stopped the mean at the
+right time: with a true error, measured against the last iterate of the
+same run, close to `tol`, and without running much longer than needed
+(@fig-trajectory, @protocol). The
 data vary what matters for convergence (@datasets): simulated matrices of
 controlled scale and conditioning, clouds of matrices with outliers, and
 six application datasets, EEG motor imagery with and without missing
@@ -359,29 +359,33 @@ not a usable rule.
 
 = Evaluation of criteria <protocol>
 
-The reference $M_"ref"$ of a run is computed once, with the same function
-of pyRiemann on the same inputs, with the same parameters and starting
-point, but with `tol = 0` and `maxiter = 500` (20000 for the masked means,
-which converge slowly). The iteration being deterministic, $M_"ref" = M^500$
-is the 500th iterate of the very sequence whose iterates $M^k$ are evaluated.
-After a breakdown (an iterate not finite, or not positive definite on SPD
-inputs), the reference is the last valid iterate. The error
+Each mean runs once per dataset configuration and repetition, three times
+per configuration, with `tol = 0`, so that it does not stop before
+`maxiter` $= K$, and a callback records every iterate $M^0, dots, M^K$
+(@limits). $K$ is 500 for most means, 50 for ALM, BMP and cheap, whose
+iterates stop moving after a few tens of iterations, and 20000 for the
+masked means, which converge slowly. The reference $M_"ref"$ is the last
+of these iterates, or the last valid one after a breakdown (an iterate not
+finite, or not positive definite on SPD inputs). The error
 $e(M^k) = d_R (M^k, M_"ref")$ is thus the distance to where the iteration
-stands after 500 steps, which stands for its limit.
+stands after $K$ steps, which stands for its limit.
 
-Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
-geometrically with ratio 1.5 (1, 2, 3, 4, 6, 9, 13, 19, ...), three times
-per dataset configuration. For a criterion $c$ and a tolerance $"tol"$, the
-rule stops at the first sampled $k$ with $c(M^k) <= "tol"$, written $k^*$,
-$c(M^k)$ standing for $c(M^k, M^(k-1))$. The quality of the stop is the
-true error there divided by the tolerance, $q = e(M^(k^*)) \/ "tol"$.
+For a criterion $c$ and a tolerance $"tol"$, the rule stops at the first
+$k$ with $c(M^k) <= "tol"$, written $k^*$, $c(M^k)$ standing for
+$c(M^k, M^(k-1))$: $M^(k^*)$ is what pyRiemann returns with this
+criterion, this `tol` and $"maxiter" >= k^*$. The quality of the stop is
+the true error there divided by the tolerance, $q = e(M^(k^*)) \/ "tol"$.
+
+Rounding keeps the error of a run above a floor (@conclusion), estimated by
+the median error over the last tenth of the iterations,
+$ e_"floor" = op("median") { e(M^k) : 0.9 K <= k <= K }. $
+Unlike the smallest error, the median ignores the dips of the error below
+the floor, and the reference itself, whose error is zero.
 
 At each tolerance, a run falls in one of five outcomes. It is unmeasurable
-when its true error never goes below $"tol" \/ 10$, that is when
-$min_k e(M^k) > "tol" \/ 10$, because of the rounding floor or of a
-reference that has not converged: it says nothing at this tolerance and is
-left out. A measurable run never stops when $c(M^k) > "tol"$ at every
-sampled $k$; otherwise it stops early when $q > 10$, within $10 dot "tol"$
+when $e_"floor" > "tol" \/ 10$, because of rounding or of a reference that
+has not converged: it says nothing at this tolerance and is left out. A
+measurable run never stops when $c(M^k) > "tol"$ at every $k$; otherwise it stops early when $q > 10$, within $10 dot "tol"$
 when $1 < q <= 10$, and below `tol` when $q <= 1$. The columns `p95` of the
 tables give the 95th percentile of $q$ over the measurable runs that stop.
 The ideal stop, or oracle, is the first $k$ with $e(M^k) <= "tol"$, written
@@ -398,11 +402,12 @@ should not notice, and a good criterion should not either.
   kind: "algorithm",
   supplement: [Algorithm],
   pseudocode-list(booktabs: true, numbered-title: [Evaluation of a rule $(c, "tol")$ on one run])[
-    + $M_"ref" <-$ Algorithm 1 with `tol` $= 0$, `maxiter` $= 500$ (20000 for the masked means)
-    + *for* $k$ in $1, 2, 3, 4, 6, 9, 13, dots$ *do* #h(1fr) ratio 1.5
-      + run Algorithm 1 with `tol` $= 0$, `maxiter` $= k$; record $c(M^k)$ and $e(M^k) = d_R (M^k, M_"ref")$
+    + run Algorithm 1 with `tol` $= 0$, `maxiter` $= K$; record $M^0, dots, M^K$ #h(1fr) $K = 500$, 50 or 20000
+    + $M_"ref" <- M^K$, or the last valid iterate
+    + *for* $k = 1, dots, K$ *do*
+      + record $c(M^k)$ and $e(M^k) = d_R (M^k, M_"ref")$
     + *end*
-    + *if* $min_k e(M^k) > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
+    + *if* $e_"floor" > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
     + $k^* <-$ first $k$ with $c(M^k) <= "tol"$; never if there is none
     + $q <- e(M^(k^*)) \/ "tol"$; outcome: never, early, within $10 dot "tol"$ or below `tol`
     + oracle $k^circle.small <-$ first $k$ with $e(M^k) <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
@@ -702,13 +707,11 @@ criterion, is a candidate, not benchmarked here.
 
 = Limits <limits>
 
-The true error is measured against the same mean run for 500 iterations
-(20000 for the masked means): a mean that has not converged by then, such
-as Thompson's, cannot be judged below its reference error. The error is
+The true error is measured against the last iterate of the same run,
+after 500 iterations for most means: a mean that has not converged by
+then, such as Thompson's, cannot be judged below its reference error. The error is
 the affine-invariant distance on SPD inputs for every mean, including the
-Wasserstein ones, whose natural metric weighs small eigenvalues less. The
-stops are located on the geometric grid of $k$ (ratio 1.5), so the extra
-iterations are known within a factor 1.5.
+Wasserstein ones, whose natural metric weighs small eigenvalues less.
 
 The runs use pyRiemann master at commit `49fad2b`, the masked means being
 rerun from `bugfix/maskedmean-riemann-gradient` at `0dcfa45`. Each SLURM
