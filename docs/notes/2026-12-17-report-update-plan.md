@@ -141,3 +141,50 @@ iterate), the outcomes in prose, the four criteria of #534 in
   `maxiter` values), and B3.
 - Checks: pages printed in their final layout, no half-empty page, no
   orphan title; then a new pre-release and the README link.
+
+## E. Outcome (2026-12-18)
+
+B1 to B4 applied, B5 left open; the report is rewritten on the new data
+(commits 269fc6d to 1ebea64, 18 pages).
+
+- B1 (c699887): the floor is the median error over the last tenth of the
+  iterates. Log/exp Wasserstein at 1e-8: never 10.7 % before, 0.5 % now;
+  unmeasurable runs 7 before, 135 now (Simulated 81 of 162, BNCI 31,
+  NATOPS 9, TEP 14), against 18 for the factor iteration (all TEP). It
+  did not remove the early stops of B4.
+- B2 (55af056, job 1061576): ALM reference after 50 iterations.
+  `spread_iteration` at 1e-10: early 10.5 % before, 0 now, p95 0.012
+  (27 of 54 runs unmeasurable); at 1e-8, p95 0.81 before, 0.19 now.
+- B3: masked means open, as proposed. In every measurable run the error
+  at the stop is `rho / (1 - rho) * tol` within 13 % (keep 0.8: rho 0.88
+  to 0.96, stops after 101 to 363 iterations; keep 0.5: rho 0.9957 to
+  0.9984, 2600 to 6500 iterations), `rho = 10 ** (-2 / (k8 - k6))` from the
+  stops of the gradient norm at 1e-6 and 1e-8. The a posteriori stop
+  `rho_hat / (1 - rho_hat) * c <= tol` is named, not benchmarked.
+- B4, not as planned: the early stops of the fixed-rank Wasserstein mean
+  on PSD inputs are not runs at the floor, and they occur at every
+  tolerance (relative BW gradient 12.8, 12.3 and 8.1 % at 1e-4, 1e-6 and
+  1e-8), so 1e-6 is no better than 1e-8. The criterion is open, `maxiter`
+  500. All early stops are on Simulated matrices with independent kernels
+  (none with CAR on BNCI, none with a common kernel), where the error at
+  the stop is `rho / (1 - rho) * tol` within 12 %, rho 0.91 to 0.96.
+- New: the Riemannian step length stops early on the SCM covariances of
+  NATOPS (9 runs at 1e-8, 11 to 19 times `tol`, rho 0.84 to 0.95, the
+  same law within a factor 2.1). The report keeps `maxiter` 50 for
+  `mean_riemann`, whose gradient never reaches 1e-8 on these runs: to
+  decide.
+- ALM, BMP, cheap: `spread_iteration` recommended, as in #534 (report job
+  1061598, figure criteria `first_update`, `spread_iteration`,
+  `spread_progression_max`, `rel_update`).
+- B5: the redesign stays on `feature/figure-redesign`, which now conflicts
+  with this branch (merge, not rebase, if kept).
+
+Footprint estimated by GA4HPC (Green Algorithms for HPC; 8.6 W per core,
+PUE 1.56, 33.44 gCO2e/kWh; config 592f8af): jobs 1061576 and 1061577,
+0.01 kWh, < 1 gCO2e, 1.0 CPU hour; job 1061598, < 0.01 kWh, < 1 gCO2e,
+0.1 CPU hour. Runs behind the report: about 1310 CPU hours, 10.3 kWh,
+345 gCO2e; whole study (ledger, 2026-11-28 to 2026-12-18): 1356 jobs,
+5214 CPU hours, 42.3 kWh, 1415 gCO2e. Reference: L. Lannelongue,
+J. Grealey and M. Inouye, "Green Algorithms: Quantifying the Carbon
+Footprint of Computation", Advanced Science 8(12), 2100707, 2021,
+doi:10.1002/advs.202100707.
