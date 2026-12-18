@@ -109,22 +109,26 @@ the iterates disagree when it stops.
 
 ## D. Editorial changes, once B is settled
 
+Done on 2026-12-18 (commits 30197f4 to bdca587), on the released data:
+every equation in the notation of qbarthelemy's comment on pyRiemann#534
+(matrix index `i` as a subscript from 0, iteration `k` as a superscript,
+updates from `k` to `k + 1`, error and criterion as functions of the
+iterate), the outcomes in prose, the four criteria of #534 in
+@tab-criteria, and floating tables so that no page is half empty.
+
 - Summary and @tab-verdict, @tab-reco: protocol sentence (every iterate,
   one run per mean) and recommendations per A to C.
-- @strategies, @tab-criteria: rows `first_update`, `spread_iteration`,
-  `spread_progression_max` and `spread_progression_mean`, attributed to
-  pyRiemann master, fph and qbarthelemy in pyRiemann#534.
 - @protocol: one run per mean recording every iterate; `M_ref` the last
   valid iterate after `ref_maxiter` (500; ALM 100 or 50 per B2; BMP and
   cheap 50; masked 20000); the stop at the first iterate; @algo-eval
-  rewritten; Equation (2) written as prose, the outcomes defined in a
-  sentence each; the measurability of B1.
+  rewritten; the measurability of B1.
 - @results: every table and figure from the new data; the text of each
   mean; @alm rewritten around the four criteria of #534, with a link to the
-  study page, the `#todo` removed; the calibration figure of ALM, BMP and
-  cheap with `rel_update`, `first_update`, `spread_iteration` and
-  `spread_progression_max` instead of the three update criteria (the
-  regenerated figure still shows the latter).
+  study page, the `#todo` removed; @tab-alm and the calibration figure of
+  ALM, BMP and cheap with `rel_update`, `first_update`, `spread_iteration`
+  and `spread_progression_max` instead of the three update criteria: the
+  group `alm_bmp_cheap` of `GROUPS` in `reports/convergence_criteria.py`,
+  then a new report job (the data of 1060608 lack these rows).
 - @limits: the grid sentence removed; the drift of B2; the code (pyRiemann
   fork `feature/mean-callback`, b45a0d5); the footprint of the runs behind
   the results (12-16: 9.51 kWh, 318 gCO2e, 1206 CPU hours; 12-17: 0.80 kWh, 27 gCO2e,
