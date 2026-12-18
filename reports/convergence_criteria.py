@@ -43,10 +43,12 @@ INK2 = "#666666"
 # distance to the diagonal, up to ZONE_ALPHA at ZONE_DECADES decades
 SAFE, EARLY_ZONE = "#127c74", "#c93d1a"
 ZONE_ALPHA, ZONE_DECADES = 0.32, 6
+# group: (means, criteria of the figure, more criteria of the table)
 GROUPS = {
     "riemann": (
         ("riemann", "logdet", "power p=0.5", "power p=-0.5"),
         ("residual", "rel_update", "dist_update"),
+        ("abs_update",),
     ),
     "wasserstein": (
         (
@@ -55,18 +57,27 @@ GROUPS = {
             "wasserstein_rank rank=data",
         ),
         ("grad_bw", "rel_update", "dist_update"),
+        ("abs_update",),
     ),
     "thompson_ale": (
         ("thompson", "ale"),
         ("abs_update", "rel_update", "dist_update"),
+        (),
     ),
     "alm_bmp_cheap": (
         ("alm", "bmp", "cheap"),
-        ("abs_update", "rel_update", "dist_update"),
+        (
+            "first_update",
+            "spread_iteration",
+            "spread_progression_max",
+            "spread_progression_mean",
+        ),
+        ("rel_update",),
     ),
     "masked": (
         ("maskedmean_riemann", "nanmean_riemann"),
         ("residual", "grad_riemann", "rel_update"),
+        ("abs_update",),
     ),
 }
 # figure of the main text: the two means whose rule changes most
@@ -195,7 +206,7 @@ def summarize(st):
 
 def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
     """Wide table of the report, pooled over datasets: for each mean and
-    criterion of its group (plus ``abs_update``), the share of runs that
+    criterion of its group (figure and table criteria), the share of runs that
     never stop, that stop early, and the 95th percentile of error / tol, at
     each tolerance. SPD inputs, or PSD inputs for the means run on PSD inputs
     only (``wasserstein_rank rank=data``). Cells are strings, "-" when no
@@ -203,10 +214,10 @@ def headline(summary, tols=(1e-4, 1e-6, 1e-8)):
     s = summary.reset_index()
     s = s[s["family"] == "all"].set_index(["mean", "psd", "crit", "tol"])
     rows = []
-    for group, (means, crits) in GROUPS.items():
+    for group, (means, crits, extra) in GROUPS.items():
         for mean in means:
             psd = (mean, False, "abs_update", tols[0]) not in s.index
-            for crit in dict.fromkeys((*crits, "abs_update")):
+            for crit in dict.fromkeys((*crits, *extra)):
                 if (mean, psd, crit, tols[0]) not in s.index:
                     continue
                 row = {"group": group, "mean": mean, "psd": psd, "crit": crit}
@@ -278,7 +289,7 @@ def calibration(df, rows, path):
     for row, (mean, crits) in zip(axes, rows):
         d = df[(df["mean"] == mean) & (df["stop_val"] > 0)]
         # long names overlap on one line: break every title of the row
-        sep = "\n" if len(mean) + max(map(len, crits)) > 26 else ": "
+        sep = "\n" if len(mean) + max(map(len, crits)) > 78 // n_cols else ": "
         for ax, crit in zip(row, crits):
             # cells uniform in log scale (imshow would resample linearly)
             ax.pcolormesh(
@@ -380,7 +391,7 @@ def main():
     summary.to_csv(out / "data" / "summary.csv", float_format="%.3g")
     headline(summary).to_csv(out / "data" / "headline.csv", index=False)
     calibration(df, MAIN, out / "calibration_main.png")
-    for group, (means, crits) in GROUPS.items():
+    for group, (means, crits, _) in GROUPS.items():
         calibration(
             df, [(m, crits) for m in means], out / f"calibration_{group}.png"
         )
