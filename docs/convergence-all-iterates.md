@@ -15,7 +15,10 @@ criterion guarantees that the returned mean is within `tol` of its limit?
   displacement of what the functions return;
 - **spread_iteration**: $\max_i \|M_i^k - \bar M^k\|_2 / \|\bar M^k\|_2$, the
   spread of the iterates around what the functions return, at one iteration,
-  suggested by fph in the review and adopted by pyRiemann#534.
+  suggested by fph in the review and adopted by pyRiemann#534;
+- **spread_iteration_fro**: the same in Frobenius norm,
+  $\max_i \|M_i^k - \bar M^k\|_F / \|\bar M^k\|_F$, cheaper to compute, asked
+  for by qbarthelemy in the review of pyRiemann#534.
 
 ## Method
 
@@ -23,9 +26,10 @@ criterion guarantees that the returned mean is within `tol` of its limit?
 master one step at a time, with the same calls to pyRiemann inside a step
 (`tests/test_all_iterates.py`: same means as pyRiemann to $10^{-12}$). Each case
 runs 150 (ALM), 12 (BMP) or 25 (cheap) iterations; the last returned mean is
-the limit $M^*$. At each iteration we record the five criteria and the
-**error** $\|\bar M^k - M^*\|_2 / \|M^*\|_2$, then read where pyRiemann's loop
-would stop for each criterion and tolerance. The inner means are those of the
+the limit $M^*$. At each iteration we record the six criteria and the
+**error** $\|\bar M^k - M^*\|_2 / \|M^*\|_2$ (and the same in Frobenius
+norm), then read where pyRiemann's loop would stop for each criterion and
+tolerance. The inner means are those of the
 pyRiemann of the project environment, which stop on **first**.
 
 Cases (240): simulated SPD matrices $C^{1/2} \exp(S_i) C^{1/2}$ as in the
@@ -104,6 +108,21 @@ stops: `outputs/convergence/stops.csv`.
    in 18 to 54 % of the cases the criterion never falls below $10^{-14}$
    within the run, so that pyRiemann would stop at `maxiter` with a warning.
    This concerns the default `tol=1e-14` of `mean_alm`.
+7. **In Frobenius norm, spread_iteration stops at the same iteration.** As
+   $\|A\|_2 \le \|A\|_F \le \sqrt{n}\, \|A\|_2$ for $n \times n$ matrices, the
+   two relative spreads differ at most by a factor $\sqrt{n}$ either way;
+   in these cases, this seldom moves the stop. Over the 1195 stops at `tol` from $10^{-2}$ to $10^{-10}$,
+   spread_iteration_fro stops at the same iteration as spread_iteration in
+   1184, one iteration earlier in 7 and one later in 4. The worst errors are
+   unchanged: $0.50$ `tol` (ALM), $0.14$ `tol` (BMP) and $0.28$ `tol` (cheap)
+   in spectral norm, $0.50$, $0.15$ and $0.31$ `tol` in Frobenius norm; with
+   a zero first weight, BMP still stops within $0.035$ `tol` at `tol=1e-8`.
+   The iterates then agree to `tol` in Frobenius norm, and to $1.2$ `tol` in
+   spectral norm. On a laptop (`uv run python -m reports.spread_norm_cost`,
+   Apple M5 Pro), the spread costs 0.05 % of an iteration of ALM and BMP in
+   spectral norm, 0.5 to 0.6 % of an iteration of cheap with 100 matrices,
+   and 9.5 % with 4 matrices, whose iteration takes 0.4 ms; the Frobenius
+   norm divides these costs by 10 to 40.
 
 ## Outcome for pyRiemann#534
 
@@ -117,5 +136,10 @@ stops: `outputs/convergence/stops.csv`.
   to stop moving, one more iteration, that is $K$ more inner means.
 - **mean** would halve the iterations of ALM, but lets the iterates disagree
   when it stops.
+- **spread_iteration_fro**, asked for by qbarthelemy, stops at the same
+  iteration as spread_iteration in 99 % of the cases, never more than one
+  iteration apart, with the same worst errors, and costs 10 to 40 times
+  less; the spectral norm costs less than 1 % of an iteration, except for
+  cheap on a few matrices (9.5 % with 4).
 - The default `tol=1e-14` of `mean_alm` is below the attainable accuracy of
   ill-conditioned inputs; `1e-10` to `1e-12` would avoid spurious warnings.
