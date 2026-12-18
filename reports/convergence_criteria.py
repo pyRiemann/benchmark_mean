@@ -66,13 +66,14 @@ GROUPS = {
     ),
     "alm_bmp_cheap": (
         ("alm", "bmp", "cheap"),
+        # spread_progression_mean stops as the max does
         (
             "first_update",
             "spread_iteration",
             "spread_progression_max",
-            "spread_progression_mean",
+            "rel_update",
         ),
-        ("rel_update",),
+        (),
     ),
     "masked": (
         ("maskedmean_riemann", "nanmean_riemann"),
