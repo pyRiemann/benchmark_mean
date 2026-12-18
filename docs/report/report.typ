@@ -734,8 +734,9 @@ small eigenvalues, invisible in the Frobenius norm. The direction of master
 does not vanish at the minimiser and cannot serve as a criterion.
 
 The corrected descent is recommended, with `maxiter` at least 500 when
-every pair of electrodes is observed together, thousands of iterations
-otherwise, and its criterion is left open. A stop on
+every pair of electrodes is observed together (an error of $10^(-8)$ is
+reached within 446 iterations), more than $10^4$ otherwise (up to 10601),
+and its criterion is left open. A stop on
 $hat(rho) \/ (1 - hat(rho)) dot c(M^(k+1)) <= "tol"$, with
 $hat(rho) = c(M^(k+1)) \/ c(M^k)$ the observed contraction of the
 criterion, is the candidate this bound suggests; it is not benchmarked
@@ -838,7 +839,7 @@ for most means, 100 for the power, ALM and masked means) stops log-det
 before $10^(-8)$ on NATOPS, Salinas and the RiemannianGaussian clouds (up
 to 159 iterations), the fixed-rank Wasserstein mean on PSD inputs (up to
 380), and the masked means everywhere (up to 446 iterations when every
-pair of electrodes is observed together, thousands otherwise).
+pair of electrodes is observed together, more than $10^4$ otherwise).
 
 Finally, the smallest usable tolerance is about $10^(-8)$, a floor that
 follows from rounding, not only from the experiments. A matrix computed with backward-stable operations
