@@ -555,23 +555,26 @@ the same figure for every mean and criterion of the tables.
 == Riemann, log-det and power means <riemann>
 
 The Riemannian gradient (`residual`, what `mean_riemann` uses) keeps
-the error below $0.5 dot "tol"$ for 95~% of the runs at $10^(-8)$ (at most
-$1.2 dot "tol"$), after at most 28 iterations; the residual of the power
-mean (what `mean_power` uses, up to $sqrt(n)$) below $1.3 dot "tol"$ (at
-most $1.9 dot "tol"$). On NATOPS, the Riemannian gradient never falls
+the error below $0.8 dot "tol"$ for 95~% of the runs at $10^(-8)$ (at most
+$1.2 dot "tol"$), after at most 20 iterations; the residual of the power
+mean (what `mean_power` uses, up to $sqrt(n)$) below $1.9 dot "tol"$ (at
+most $2 dot "tol"$). On NATOPS, the Riemannian gradient never falls
 below `tol` in 2 of the 18 runs at $10^(-4)$ and $10^(-6)$, and in 9 at
 $10^(-8)$, while the error does: the mean is then returned after `maxiter`
-iterations, with a warning. Both are kept. The step length is safe for the two
-means too, but stops later (up to 211 iterations for the Riemannian mean on
-NATOPS).
+iterations, with a warning. Both are kept. The step length is safe for the
+power means, but not for the Riemannian mean on the SCM covariances of
+NATOPS: the mean converges slowly there, in 90 to 220 iterations to an
+error of $10^(-8)$, and the step length stops it early in all 9 runs at
+$10^(-8)$, with errors of 11 to 19 times `tol` (@masked explains why).
 
 `mean_logdet` stops today on the absolute update with $"tol" = 10^(-4)$:
-it stops early or never in 57~% of the Simulated runs, depending on the
-scale of the data, and early in 44~% of the NATOPS runs. Its relative update stops
-early in 4.5~% of the runs at $10^(-8)$ (up to $136 dot "tol"$; 6~% of the
-runs on BNCI, 28~% on NATOPS, 17~% on Salinas); its step length never does (95~% below $0.8 dot "tol"$, at
-most $4 dot "tol"$). The log-det mean converges slowly on ill-conditioned
-data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
+it stops early or never in 49~% of the Simulated runs, depending on the
+scale of the data, and early in 94~% of the NATOPS runs. Its relative update
+stops early in 14~% of the runs at $10^(-8)$ (up to $278 dot "tol"$; 14~%
+of the runs on BNCI, 72~% on NATOPS, 83~% on Salinas); its step length
+never does (95~% below $2.9 dot "tol"$, at most $7.9 dot "tol"$). The
+log-det mean converges slowly on ill-conditioned data: 159 iterations on
+NATOPS, 113 on Salinas, against 50 by default.
 
 == Wasserstein means <wasserstein>
 
@@ -583,11 +586,11 @@ data: 211 iterations on NATOPS, 141 on Salinas, against 50 by default.
 
 `mean_wasserstein` stops on $norm(J)_F$, $J$ the Wasserstein gradient,
 which scales with $M$. Its relative version (`grad_bw`) under-estimates
-the affine-invariant error and stops early in 20 to 36~% of the runs: the
+the affine-invariant error and stops early in 28 to 36~% of the runs: the
 Bures-Wasserstein metric weighs the small eigenvalues less than the
-affine-invariant one. The relative update stops early in 9.6~% of the runs
-at $10^(-8)$; the whitened gradient (`residual`, not in the table) and the step length never
-do (95~% below $1.7 dot "tol"$ and $0.1 dot "tol"$).
+affine-invariant one. The relative update stops early in 12~% of the runs
+at $10^(-8)$; the whitened gradient (`residual`, not in the table) and the
+step length never do (95~% below $2.2 dot "tol"$ and $0.23 dot "tol"$).
 
 The log/exp iteration has a rounding floor. Without the `rank` parameter,
 `mean_wasserstein` iterates with `log_map_wasserstein` and
@@ -598,11 +601,12 @@ $2 dot 10^(-10) approx epsilon dot "cond"$ ($d_R approx 3 dot 10^(-5)$),
 while the factor iteration of `mean_wasserstein(rank=n)` reaches
 $4 dot 10^(-16)$ in 9 iterations, at about half the cost per iteration on this configuration
 (`reports/wasserstein_floor.py`). Half of the Simulated SPD runs of the
-log/exp iteration are unmeasurable for this reason, and 133 of 873 over
-all datasets at $10^(-8)$, against 18 for the factor iteration. On the Tennessee Eastman covariances
-(condition number $2 dot 10^(10)$) the log/exp iteration stalls at
-$d_R approx 2.7$ from its reference, the factor iteration reaches
-$6 dot 10^(-9)$. The factor iteration is therefore proposed for SPD inputs
+log/exp iteration are unmeasurable for this reason (81 of 162), and 135 of
+873 over all datasets at $10^(-8)$, against 18 for the factor iteration,
+all on TEP. On the Tennessee Eastman covariances (condition number
+$2 dot 10^(10)$) the log/exp iteration does not settle: its last 50
+iterates stay at $d_R approx 2$ from its reference (median over the runs),
+against $10^(-8)$ for the factor iteration. The factor iteration is therefore proposed for SPD inputs
 too.
 
 On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only
@@ -631,10 +635,11 @@ it says. #todo[A criterion on the change over a window of iterations is
 left to test.]
 
 The ALE mean is calibrated with the step length (95~% of the errors
-below $0.04 dot "tol"$ at $10^(-8)$) and with the relative update (95~% below
-$0.6 dot "tol"$ at $10^(-8)$; at most $6.5 dot "tol"$, on TEP at $10^(-6)$). The step length
-is recommended, for uniformity with the other means; it needs up to 63
-iterations (NATOPS). Its own criterion $d_R (I, "diag" delta)$ is not
+below $0.13 dot "tol"$ at $10^(-8)$) and with the relative update (95~%
+below $0.8 dot "tol"$ at $10^(-8)$; at most $9.9 dot "tol"$, on Simulated
+at $10^(-4)$). The step length is recommended, for uniformity with the
+other means; it needs up to 50 iterations (NATOPS), the default
+`maxiter`. Its own criterion $d_R (I, "diag" delta)$ is not
 recorded by the benchmark.
 
 == ALM, BMP and cheap means <alm>
