@@ -384,7 +384,7 @@ Rounding keeps the error of a run above a floor (@conclusion), estimated by
 the median error over the last tenth of the iterations,
 $ e_"floor" = op("median") { e(M^k) : 0.9 K <= k <= K }. $
 Unlike the smallest error, the median ignores the dips of the error below
-the floor, and the reference itself, whose error is zero.
+the floor.
 
 At each tolerance, a run falls in one of five outcomes. It is unmeasurable
 when $e_"floor" > "tol" \/ 10$, because of rounding or of a reference that

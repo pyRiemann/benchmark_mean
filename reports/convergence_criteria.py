@@ -131,8 +131,7 @@ def load(paths):
 
 def floor(err):
     """Rounding floor of the error of one run: the median over the last
-    tenth of its iterates. The minimum would catch lucky dips, and the
-    reference itself, the last iterate."""
+    tenth of its iterates. The minimum would catch lucky dips below it."""
     err = err[np.isfinite(err)]
     if not len(err):
         return np.nan
