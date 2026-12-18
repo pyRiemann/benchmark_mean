@@ -274,10 +274,10 @@ the Wasserstein mean under orthogonal congruences only.
     [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias
       @ando2004, and of Bini, Meini and Poloni @bini2010, iterating on $K$
       matrices $M_i^k$],
-      [$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$, $10^(-14)$ and $10^(-7)$, 100 and 50],
+      [`first_update`, $10^(-14)$ and $10^(-7)$, 100 and 50],
     [`cheap`], [cheap mean of Bini and Iannazzo @bini2011, iterating on
       $K$ matrices $M_i^k$],
-      [$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$, $10^(-7)$, 50],
+      [`first_update`, $10^(-7)$, 50],
     [masked, NaN], [$arg min_M sum_i w_i d_R^2 (U_i^T M U_i, U_i^T X_i U_i)$,
       $U_i$ semi-orthogonal masks of the observed channels @yger2020],
       [descent direction, $10^(-8)$, 100],
@@ -328,6 +328,9 @@ iteration.
     [`abs_update`], [$norm(M^(k+1) - M^k)_F$], [no], [no],
     [`rel_update`], [$norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$], [yes], [no],
     [`dist_update`], [step length $d_R (M^(k+1), M^k)$], [yes], [yes],
+    [`first_update`], [$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$], [yes], [no],
+    [`spread_iteration`], [$max_i norm(M_i^(k+1) - macron(M)^(k+1))_2 \/ norm(macron(M)^(k+1))_2$], [yes], [no],
+    [`spread_progression_max`,\ `spread_progression_mean`], [$"fun"_i norm(M_i^(k+1) - M_i^k)_2 \/ norm(M_i^k)_2$, $"fun"$ the max or the mean over $i$], [yes], [no],
     [`residual`], [residual of the mean's fixed-point equation, whitened (Riemann: $1/K sum_i log Y_i$; log-det: $2/K sum_i (I + Y_i)^(-1) - I$; power: $1/K sum_i Y_i^p - I$; Wasserstein: $1/K sum_i T_i - I$, $T_i$ the transport map)], [yes], [yes#super[a]],
     [`grad_riemann`], [$norm(1/K sum_i log Y_i)_F$, Riemannian gradient of the Karcher cost], [yes], [yes],
     [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm((M^(k+1))^(1\/2))_F$], [yes], [no],
@@ -343,7 +346,13 @@ iteration.
 ) <tab-criteria>
 
 The update criteria (`abs_update`, `rel_update`, `dist_update`) apply to
-every mean. The residuals and gradients vanish only at the mean they belong
+every mean, to the returned mean $macron(M)^k$ for ALM, BMP and cheap. The
+criteria on the iterates $M_i^k$ of these three means are those of
+pyRiemann\#534: `first_update`, the rule of pyRiemann, on the first iterate
+only; `spread_iteration`, the spread of the iterates around their mean,
+proposed there by fph; and the spread progression, the largest or the mean
+relative update of the iterates, proposed by qbarthelemy. The residuals
+and gradients vanish only at the mean they belong
 to, and exist only for the means defined by an equation: Thompson, ALM, BMP,
 cheap and ALE have none. `cost_excess` needs $M_"ref"$: it is a diagnostic,
 not a usable rule.
@@ -790,7 +799,7 @@ upper bound.
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-    [`alm`, `bmp`, `cheap`], [relative update of the first iterate, $norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$], [relative update of the mean, $norm(macron(M)^(k+1) - macron(M)^k)_F \/ norm(macron(M)^k)_F$ (\#534)], [$10^(-8)$], [keep],
+    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`rel_update` of the mean $macron(M)^k$ (\#534)], [$10^(-8)$], [keep],
     [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
     table.hline(),
   ),
