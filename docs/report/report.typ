@@ -212,11 +212,11 @@ iterations recommended for each mean.
     [`logdet`], [change], [step length instead of the absolute update, `maxiter` 250],
     [`power`], [keep], [--],
     [`wasserstein`], [change], [step length; factor iteration for SPD inputs too],
-    [`wasserstein`, `rank`], [change], [relative BW gradient, `maxiter` 500],
+    [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500],
     [`thompson`], [open], [no calibrated criterion found],
     [`ale`], [change], [step length, `maxiter` 100],
     [`alm`, `bmp`, `cheap`], [change], [relative update of the mean of the iterates (\#534)],
-    [masked, NaN], [change], [gradient norm of the corrected descent, `maxiter` $>= 500$],
+    [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion],
     table.hline(),
   ),
   caption: [Keep or change the stopping criterion of each mean. The
@@ -565,7 +565,8 @@ iterations, with a warning. Both are kept. The step length is safe for the
 power means, but not for the Riemannian mean on the SCM covariances of
 NATOPS: the mean converges slowly there, in 90 to 220 iterations to an
 error of $10^(-8)$, and the step length stops it early in all 9 runs at
-$10^(-8)$, with errors of 11 to 19 times `tol` (@masked explains why).
+$10^(-8)$, with errors of 11 to 19 times `tol`, of the order of
+$rho \/ (1 - rho)$, $rho$ its rate of convergence (@masked).
 
 `mean_logdet` stops today on the absolute update with $"tol" = 10^(-4)$:
 it stops early or never in 49~% of the Simulated runs, depending on the
@@ -609,12 +610,19 @@ iterates stay at $d_R approx 2$ from its reference (median over the runs),
 against $10^(-8)$ for the factor iteration. The factor iteration is therefore proposed for SPD inputs
 too.
 
-On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only
-the fixed-rank mean with the
-rank of the data converges reliably; there, the relative BW gradient is
-calibrated (95~% of the errors below $1.2 dot "tol"$ at $10^(-8)$, at most
-$7.9 dot "tol"$; 0.8~% early at $10^(-6)$), but needs up to 474
-iterations on the Simulated grid, against 50 by default.
+On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only the
+fixed-rank mean with the rank of the data converges reliably, and no
+criterion is calibrated for it. The relative BW gradient and the step
+length stop early in 7 to 13~% of the runs at every tolerance from
+$10^(-4)$ to $10^(-8)$, all on Simulated matrices with independent
+kernels; on BNCI with common average reference and on Simulated matrices
+with a common kernel, neither does. On independent kernels the iteration
+converges linearly and slowly: the runs that stop early at $10^(-8)$ need
+150 to 380 iterations to reach this error, and the error at the stop of
+the relative BW gradient, 10 to 24 times `tol`, is
+$rho \/ (1 - rho) dot "tol"$ within 12~%, $rho$ between 0.91 and 0.96,
+as for the masked means (@masked). The criterion of this mean is left open, with
+`maxiter` at least 500 against 50 by default.
 
 == Thompson and ALE means <thompson>
 
@@ -674,41 +682,48 @@ stays near 4 in the runs below. The corrected descent of `bugfix/maskedmean-riem
 1057584) uses the Riemannian gradient of the masked cost, with
 backtracking, and neither mean breaks down any more.
 
-The numbers below, and @fig-masked, are from job 1057815, whose reference is the mean
-after 20000 iterations (rounding floor $10^(-11)$).
+The numbers below, and @fig-masked, are from job 1059085, whose reference
+is the mean after 20000 iterations (rounding floor $10^(-12)$ to
+$5 dot 10^(-11)$). The rate of convergence of a run is measured as
+$rho = 10^(-2 \/ (k_8 - k_6))$, with $k_6$ and $k_8$ the first iterations
+at which its gradient norm is below $10^(-6)$ and $10^(-8)$.
 
 With keep = 0.8, every electrode pair is observed together in at least one
-group. The descent converges linearly: the median $d_R$ to the
-reference is $10^(-4)$ ($n = 100$) and $2.5 dot 10^(-5)$ ($n = 576$)
-after 94 iterations, and reaches the rounding floor by 316 iterations.
-The gradient norm (equal to the affine-invariant update for this
-descent) stops at $"tol" = 10^(-8)$ with a median error of $0.36 dot
-"tol"$ (95th percentile $7 dot "tol"$), after up to 474 iterations: the
-default `maxiter=100` is short.
+group. The descent converges linearly, with $rho$ between 0.88 and 0.96.
+The gradient norm (equal to the affine-invariant update for this descent)
+stops at $"tol" = 10^(-8)$ after 101 to 363 iterations, with an error of 7
+to 26 times `tol`: early in 10 of the 12 runs. The default `maxiter=100`
+is short.
 
 With keep = 0.5, 61 of the 231 electrode pairs are never observed
-together. The convergence is still linear, but slow: rate about
-$0.998$ ($n = 100$) and $0.9965$ ($n = 576$) per iteration, the mean
-being ill-conditioned (smallest eigenvalue about $10^(-4)$). The error
-is then hundreds of times the gradient norm (600 and 285 times, of the
-order of $1 \/ (1 - rho)$), and every criterion stops early: 95th percentile of the error
-between $126 dot "tol"$ and $480 dot "tol"$. Reaching an error of
-$10^(-8)$ takes about 8000 iterations on $n = 100$. With the default
-`maxiter=100`, the mean is still at $d_R approx 0.6$ ($n = 100$) and
-$0.2$ ($n = 576$) from its limit.
+together. The convergence is still linear, but slow, with $rho$ between
+0.9957 and 0.9984, the mean being ill-conditioned (smallest eigenvalue
+about $10^(-4)$). In the 8 runs measurable at $10^(-8)$, the gradient norm
+stops after 2600 to 6500 iterations, with an error of 230 to 640 times
+`tol`; in the 4 others, the reference has not converged after 20000
+iterations. With the default `maxiter=100`, the mean is still at
+$d_R approx 0.6$ ($n = 100$) and $0.2$ ($n = 576$) from its limit.
 
-In every run, the relative update stops $10^3$ to $10^5$ times too early: the update
-concentrates on the small eigenvalues, invisible in the Frobenius norm.
-The direction of master does not vanish at the minimiser and cannot
-serve as a criterion.
+In every measurable run, the error at the stop is
+$rho \/ (1 - rho) dot "tol"$ within 13~%. For an iteration
+$M^(k+1) = T(M^k)$ whose map contracts distances by $rho < 1$,
+$d_R (T(A), T(B)) <= rho dot d_R (A, B)$, the error is bounded by the last
+step,
+$ e(M^k) <= rho / (1 - rho) dot d_R (M^k, M^(k-1)), $
+a bound that is tight when the steps shrink by $rho$ in a fixed direction.
+The masked descent reaches it: no criterion on a single step can be
+calibrated when $rho$ is close to 1. The relative update stops
+$10^3$ to $3 dot 10^5$ times too early: the update concentrates on the
+small eigenvalues, invisible in the Frobenius norm. The direction of master
+does not vanish at the minimiser and cannot serve as a criterion.
 
-The recommendation is to keep the gradient norm with $"tol" = 10^(-8)$ and
-to raise `maxiter` to at least 500. When the masks leave pairs of electrodes never
-observed together, the gradient norm underestimates the error by
-$1 \/ (1 - rho)$: a stop on
+The corrected descent is recommended, with `maxiter` at least 500 when
+every pair of electrodes is observed together, thousands of iterations
+otherwise, and its criterion is left open. A stop on
 $hat(rho) \/ (1 - hat(rho)) dot c(M^(k+1)) <= "tol"$, with
 $hat(rho) = c(M^(k+1)) \/ c(M^k)$ the observed contraction of the
-criterion, is a candidate, not benchmarked here.
+criterion, is the candidate this bound suggests; it is not benchmarked
+here.
 
 = Limits <limits>
 
@@ -753,11 +768,11 @@ depend on the conditioning of the data either (@tab-criteria).
     [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [250],
     [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
     [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
-    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
+    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
     [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`rel_update` of the mean $macron(M)^k$ (\#534)], [$10^(-8)$], [keep],
-    [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
+    [masked, NaN], [direction of master, $10^(-8)$], [none found (corrected descent)], [--], [$>= 500$],
     table.hline(),
   ),
   caption: [Recommended stopping rule of each mean.],
