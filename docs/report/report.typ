@@ -215,7 +215,7 @@ iterations recommended for each mean.
     [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500],
     [`thompson`], [open], [no calibrated criterion found],
     [`ale`], [change], [step length, `maxiter` 100],
-    [`alm`, `bmp`, `cheap`], [change], [relative update of the mean of the iterates (\#534)],
+    [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration` (\#534)],
     [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion],
     table.hline(),
   ),
@@ -659,15 +659,27 @@ recorded by the benchmark.
 ) <tab-alm>
 
 These means iterate on $K$ matrices $M_i^k$ at once and return their
-Euclidean mean $macron(M)^k$. The relative update of this mean,
-$norm(macron(M)^(k+1) - macron(M)^k)_F \/ norm(macron(M)^k)_F$, is calibrated, and
-over-estimates the error by orders of magnitude for BMP and cheap, which
-converge superlinearly; the criterion pyRiemann uses today,
-$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$ on the first iterate only, is
-analysed in the \#534 report: the criterion on the mean halves the iterations of ALM,
-and the one on the first iterate fails for BMP when the first weight is
-zero. ALM and BMP are run on the Simulated grid only (too slow for the
-other datasets). #todo[Link the \#534 report once published.]
+Euclidean mean $macron(M)^k$. The rule of pyRiemann, `first_update`, and
+the criteria on the iterates of pyRiemann\#534 are calibrated for the three
+means at every tolerance from $10^(-4)$ to $10^(-10)$: none stops early or
+never, and the 95th percentile of $q$ at $10^(-8)$ is 0.19 for ALM, 0.04
+for BMP and 0.005 for cheap. `spread_iteration` stops one iteration before
+the others (median 3 iterations instead of 4 for BMP and cheap at
+$10^(-8)$, 17 instead of 18 for ALM), and the iterates agree to `tol` by
+construction when it stops; the spread progression stops as
+`first_update`, its mean as its maximum. The data of the benchmark have no
+zero weight. The study of these criteria on all the iterates
+(#link("https://github.com/sylvchev/benchmark_mean/blob/0a4e7826bc309215e2ab4998ff063c9da015228a/docs/convergence-all-iterates.md")[`docs/convergence-all-iterates.md`])
+adds weights whose first one is zero: after one step, the first iterate of
+BMP is then the BMP mean of the other matrices and no longer moves, and
+`first_update` returns a mean off by 25 times `tol` at $10^(-8)$, while
+`spread_iteration` keeps every error below $0.5 dot "tol"$. It is therefore
+recommended, as in pyRiemann\#534, with $"tol" = 10^(-8)$. The relative
+update of the returned mean $macron(M)^k$ is calibrated too and halves the
+iterations of ALM (9 instead of 17 at $10^(-8)$), but stops while the
+iterates still disagree. ALM and BMP are run on the Simulated
+configurations with four matrices only, the others being too slow; for
+cheap, TEP is unmeasurable below $10^(-6)$.
 
 == Masked and NaN Riemannian means <masked>
 
@@ -771,7 +783,7 @@ depend on the conditioning of the data either (@tab-criteria).
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`rel_update` of the mean $macron(M)^k$ (\#534)], [$10^(-8)$], [keep],
+    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`spread_iteration` (\#534)], [$10^(-8)$], [keep],
     [masked, NaN], [direction of master, $10^(-8)$], [none found (corrected descent)], [--], [$>= 500$],
     table.hline(),
   ),
