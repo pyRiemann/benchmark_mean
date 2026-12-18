@@ -12,16 +12,19 @@ whose iterates agree to 1e-11 at the end of the run.
 | alm | first | 1.1e-02 | 2.3e-04 | 2.4e-05 | 3.7e-03 | 5.0e-01 | 2.9e+01 | 2.7e+01 |
 | alm | mean | 1.9e-01 | 3.0e-01 | 3.1e-01 | 1.8e-01 | 3.2e-01 | 5.0e+01 | 4.1e+01 |
 | alm | spread_iteration | 1.4e-02 | 2.3e-04 | 3.2e-05 | 3.2e-03 | 5.0e-01 | 6.2e+00 | 2.7e+01 |
+| alm | spread_iteration_fro | 1.4e-02 | 1.1e-04 | 3.2e-05 | 3.2e-03 | 5.0e-01 | 2.6e+00 | 2.7e+01 |
 | alm | spread_progression_max | 2.3e-03 | 1.4e-05 | 2.4e-05 | 3.7e-03 | 5.0e-01 | 2.7e+00 | 2.7e+01 |
 | alm | spread_progression_mean | 2.4e-03 | 2.4e-05 | 2.6e-05 | 3.2e-03 | 5.0e-01 | 2.6e+00 | 2.7e+01 |
 | bmp | first | 5.4e-04 | 2.5e-03 | 2.5e-01 | 2.5e+01 | 2.5e+03 | 2.5e+05 | 1.1e+07 |
 | bmp | mean | 5.4e-04 | 3.2e-05 | 7.8e-06 | 7.8e-04 | 7.8e-02 | 6.9e+00 | 9.9e+00 |
 | bmp | spread_iteration | 1.4e-01 | 5.4e-02 | 8.9e-02 | 3.5e-02 | 7.8e-02 | 1.6e+00 | 1.1e+01 |
+| bmp | spread_iteration_fro | 1.4e-01 | 5.4e-02 | 8.9e-02 | 3.5e-02 | 7.8e-02 | 1.9e+00 | 1.1e+01 |
 | bmp | spread_progression_max | 1.1e-05 | 7.8e-08 | 6.9e-06 | 6.9e-04 | 6.9e-02 | 1.6e+00 | 7.0e+00 |
 | bmp | spread_progression_mean | 2.0e-05 | 7.8e-08 | 6.9e-06 | 6.9e-04 | 6.9e-02 | 2.7e+00 | 9.9e+00 |
 | cheap | first | 5.4e-05 | 1.3e-07 | 1.3e-05 | 1.3e-03 | 1.3e-01 | 8.2e+00 | 9.8e+00 |
 | cheap | mean | 1.3e-03 | 1.7e-07 | 1.3e-05 | 1.3e-03 | 1.3e-01 | 9.4e+00 | 2.3e+01 |
 | cheap | spread_iteration | 2.8e-01 | 2.6e-01 | 6.7e-02 | 1.7e-03 | 1.7e-01 | 5.4e+00 | 9.2e+00 |
+| cheap | spread_iteration_fro | 2.8e-01 | 2.6e-01 | 6.7e-02 | 1.7e-03 | 1.7e-01 | 5.4e+00 | 9.2e+00 |
 | cheap | spread_progression_max | 5.2e-06 | 1.3e-07 | 1.3e-05 | 1.3e-03 | 1.3e-01 | 4.6e+00 | 6.8e+00 |
 | cheap | spread_progression_mean | 2.6e-04 | 1.7e-07 | 1.3e-05 | 1.3e-03 | 1.3e-01 | 4.6e+00 | 8.8e+00 |
 
@@ -32,16 +35,19 @@ whose iterates agree to 1e-11 at the end of the run.
 | alm | first | 8.6e-01 | 1.3e+00 | 1.0e+00 | 8.2e-01 | 1.3e+00 | 7.7e+00 | 2.9e+00 |
 | alm | mean | 7.0e+00 | 8.6e+01 | 7.2e+02 | 6.7e+03 | 8.4e+04 | 7.1e+05 | 6.5e+06 |
 | alm | spread_iteration | 9.6e-01 | 9.7e-01 | 9.9e-01 | 9.1e-01 | 9.4e-01 | 1.0e+00 | 9.8e-01 |
+| alm | spread_iteration_fro | 9.6e-01 | 9.4e-01 | 9.9e-01 | 1.0e+00 | 9.4e-01 | 1.0e+00 | 9.7e-01 |
 | alm | spread_progression_max | 3.1e-01 | 3.2e-01 | 2.9e-01 | 3.3e-01 | 3.3e-01 | 3.2e-01 | 6.7e-01 |
 | alm | spread_progression_mean | 4.8e-01 | 4.5e-01 | 4.8e-01 | 4.6e-01 | 4.3e-01 | 5.8e-01 | 6.7e-01 |
 | bmp | first | 5.8e-03 | 7.8e-02 | 7.8e+00 | 7.8e+02 | 7.8e+04 | 7.8e+06 | 2.0e+08 |
 | bmp | mean | 5.8e-03 | 1.2e-03 | 7.0e-06 | 5.0e-04 | 5.0e-02 | 4.0e+00 | 7.7e+00 |
 | bmp | spread_iteration | 8.8e-01 | 5.8e-01 | 9.6e-01 | 9.4e-01 | 7.0e-02 | 1.0e+00 | 9.8e-01 |
+| bmp | spread_iteration_fro | 8.8e-01 | 5.8e-01 | 1.0e+00 | 9.4e-01 | 7.0e-02 | 1.0e+00 | 1.1e+00 |
 | bmp | spread_progression_max | 1.2e-04 | 7.0e-08 | 7.0e-06 | 5.0e-04 | 5.0e-02 | 9.8e-01 | 1.7e+00 |
 | bmp | spread_progression_mean | 2.3e-04 | 7.0e-08 | 7.0e-06 | 5.0e-04 | 5.0e-02 | 2.5e+00 | 1.7e+00 |
 | cheap | first | 1.1e-03 | 9.7e-08 | 4.0e-06 | 4.0e-04 | 4.0e-02 | 6.6e+00 | 6.6e+01 |
 | cheap | mean | 6.9e-02 | 3.9e-03 | 9.3e-05 | 4.0e-04 | 4.0e-02 | 3.7e+00 | 6.7e+01 |
 | cheap | spread_iteration | 9.7e-01 | 9.6e-01 | 8.0e-01 | 1.2e-02 | 9.3e-01 | 9.7e-01 | 9.9e-01 |
+| cheap | spread_iteration_fro | 9.7e-01 | 1.0e+00 | 1.1e+00 | 1.2e-02 | 1.2e+00 | 9.7e-01 | 1.0e+00 |
 | cheap | spread_progression_max | 8.0e-05 | 4.0e-08 | 4.0e-06 | 4.0e-04 | 4.0e-02 | 7.1e-01 | 1.3e+00 |
 | cheap | spread_progression_mean | 7.6e-04 | 4.3e-08 | 4.0e-06 | 4.0e-04 | 4.0e-02 | 1.1e+00 | 1.9e+00 |
 
@@ -52,16 +58,19 @@ whose iterates agree to 1e-11 at the end of the run.
 | alm | first | 6 | 11 | 18 | 25 | 31 | 40 | 46 |
 | alm | mean | 3 | 6 | 10 | 13 | 16 | 20 | 23 |
 | alm | spread_iteration | 5 | 11 | 18 | 25 | 31 | 39 | 44 |
+| alm | spread_iteration_fro | 5 | 12 | 18 | 25 | 32 | 38 | 44 |
 | alm | spread_progression_max | 6 | 13 | 20 | 26 | 33 | 40 | 48 |
 | alm | spread_progression_mean | 6 | 13 | 19 | 26 | 33 | 40 | 46 |
 | bmp | first | 2 | 3 | 3 | 4 | 4 | 4 | 4 |
 | bmp | mean | 2 | 3 | 3 | 3 | 4 | 4 | 4 |
 | bmp | spread_iteration | 2 | 2 | 2 | 3 | 3 | 3 | 3 |
+| bmp | spread_iteration_fro | 2 | 2 | 2 | 3 | 3 | 3 | 3 |
 | bmp | spread_progression_max | 3 | 3 | 3 | 4 | 4 | 4 | 4 |
 | bmp | spread_progression_mean | 2 | 3 | 3 | 4 | 4 | 4 | 4 |
 | cheap | first | 3 | 3 | 4 | 4 | 4 | 5 | 5 |
 | cheap | mean | 2 | 3 | 3 | 4 | 4 | 4 | 4 |
 | cheap | spread_iteration | 2 | 3 | 3 | 3 | 3 | 4 | 4 |
+| cheap | spread_iteration_fro | 2 | 3 | 3 | 3 | 3 | 4 | 4 |
 | cheap | spread_progression_max | 3 | 4 | 4 | 4 | 4 | 5 | 5 |
 | cheap | spread_progression_mean | 3 | 3 | 4 | 4 | 4 | 5 | 4 |
 
@@ -75,16 +84,19 @@ would stop at maxiter, with a warning.
 | alm | first | 0% | 0% | 0% | 0% | 0% | 0% | 22% |
 | alm | mean | 0% | 0% | 0% | 0% | 0% | 0% | 22% |
 | alm | spread_iteration | 0% | 0% | 0% | 0% | 0% | 9% | 22% |
+| alm | spread_iteration_fro | 0% | 0% | 0% | 0% | 0% | 13% | 26% |
 | alm | spread_progression_max | 0% | 0% | 0% | 0% | 0% | 13% | 26% |
 | alm | spread_progression_mean | 0% | 0% | 0% | 0% | 0% | 13% | 26% |
 | bmp | first | 0% | 0% | 0% | 0% | 0% | 1% | 31% |
 | bmp | mean | 0% | 0% | 0% | 0% | 0% | 1% | 30% |
 | bmp | spread_iteration | 0% | 0% | 0% | 0% | 0% | 7% | 31% |
+| bmp | spread_iteration_fro | 0% | 0% | 0% | 0% | 0% | 7% | 31% |
 | bmp | spread_progression_max | 0% | 0% | 0% | 0% | 0% | 12% | 40% |
 | bmp | spread_progression_mean | 0% | 0% | 0% | 0% | 0% | 7% | 31% |
 | cheap | first | 0% | 0% | 0% | 0% | 0% | 0% | 27% |
 | cheap | mean | 0% | 0% | 0% | 0% | 0% | 0% | 18% |
 | cheap | spread_iteration | 0% | 0% | 0% | 0% | 0% | 1% | 41% |
+| cheap | spread_iteration_fro | 0% | 0% | 0% | 0% | 0% | 1% | 41% |
 | cheap | spread_progression_max | 0% | 0% | 0% | 0% | 0% | 4% | 54% |
 | cheap | spread_progression_mean | 0% | 0% | 0% | 0% | 0% | 2% | 31% |
 
@@ -95,10 +107,12 @@ would stop at maxiter, with a warning.
 | bmp | first | 2.5e-07 | 3 |
 | bmp | mean | 5.9e-12 | 4 |
 | bmp | spread_iteration | 3.5e-10 | 3 |
+| bmp | spread_iteration_fro | 3.5e-10 | 3 |
 | bmp | spread_progression_max | 5.9e-12 | 4 |
 | bmp | spread_progression_mean | 5.9e-12 | 4 |
 | cheap | first | 1.3e-11 | 4 |
 | cheap | mean | 1.3e-11 | 4 |
 | cheap | spread_iteration | 1.7e-11 | 3 |
+| cheap | spread_iteration_fro | 1.7e-11 | 3 |
 | cheap | spread_progression_max | 1.3e-11 | 4 |
 | cheap | spread_progression_mean | 1.3e-11 | 4 |

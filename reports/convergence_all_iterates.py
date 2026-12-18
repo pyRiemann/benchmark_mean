@@ -108,6 +108,7 @@ def run():
             warnings.simplefilter("ignore")
             crit, means = trace(method, X, w, N_ITER[method])
         error = _rel(means, means[-1])
+        error_fro = _rel(means, means[-1], "fro")
         case["converged"] = bool(crit["spread_iteration"][-1] < SPREAD_LIMIT)
         curves[tuple(case.values())] = dict(crit, error=error)
         for c, tol in itertools.product(CRITERIA, TOLS):
@@ -119,6 +120,7 @@ def run():
                     tol=tol,
                     n_iter=np.nan if k is None else k + 1,
                     error=np.nan if k is None else error[k],
+                    error_fro=np.nan if k is None else error_fro[k],
                     spread=np.nan
                     if k is None
                     else crit["spread_iteration"][k],

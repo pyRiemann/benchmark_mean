@@ -18,6 +18,7 @@ CRITERIA = (
     "spread_progression_mean",
     "mean",
     "spread_iteration",
+    "spread_iteration_fro",
 )
 
 
@@ -67,10 +68,10 @@ def step_cheap(M, w):
 STEPS = {"alm": step_alm, "bmp": step_bmp, "cheap": step_cheap}
 
 
-def _rel(A, B):
-    """Relative distance in spectral norm, as in pyRiemann's criterion."""
-    return np.linalg.norm(A - B, ord=2, axis=(-2, -1)) / np.linalg.norm(
-        B, ord=2, axis=(-2, -1)
+def _rel(A, B, ord=2):
+    """Relative distance, in spectral norm by default as in pyRiemann."""
+    return np.linalg.norm(A - B, ord=ord, axis=(-2, -1)) / np.linalg.norm(
+        B, ord=ord, axis=(-2, -1)
     )
 
 
@@ -96,9 +97,10 @@ def trace(method, X, w=None, n_iter=50):
         and "spread_progression_mean", the largest and the mean relative
         displacement of the M_i (suggested by qbarthelemy in #534, the
         largest being the first version of #534); "mean", the relative
-        displacement of the returned mean Mbar; and "spread_iteration", the
+        displacement of the returned mean Mbar; "spread_iteration", the
         largest relative distance of the M_i^k to Mbar^k (suggested by fph,
-        adopted by #534).
+        adopted by #534); and "spread_iteration_fro", the same in Frobenius
+        norm (asked by qbarthelemy in #534, cheaper to compute).
     means : ndarray, shape (n_iter, n, n)
         Returned means Mbar^k, the arithmetic means of the iterates.
     """
@@ -116,6 +118,7 @@ def trace(method, X, w=None, n_iter=50):
         crit["spread_progression_mean"][k] = progression.mean()
         crit["mean"][k] = _rel(Mbar_new, Mbar)
         crit["spread_iteration"][k] = _rel(Mnew, Mbar_new).max()
+        crit["spread_iteration_fro"][k] = _rel(Mnew, Mbar_new, "fro").max()
         M, Mbar = Mnew, Mbar_new
         means[k] = Mbar
     return crit, means
