@@ -436,6 +436,7 @@ process covariances in heterogeneous units ($2 dot 10^10$), beyond the EEG
 of brain-computer interfaces, the main use of pyRiemann.
 
 #figure(
+  placement: auto,
   text(size: 9pt, table(
     columns: (auto, 1.6fr, 1fr),
     align: left,
@@ -481,6 +482,7 @@ subset of matrices each time) on the grid of @tab-grid. Condition numbers
 are medians over the matrices.
 
 #figure(
+  placement: auto,
   table(
     columns: (auto, auto, auto, 1fr, auto),
     align: left,
@@ -729,6 +731,30 @@ does it behave (`abs_update` rows of the tables of @results). Every
 recommended criterion is unit-free, and the affine-invariant ones do not
 depend on the conditioning of the data either (@tab-criteria).
 
+#figure(
+  placement: auto,
+  table(
+    columns: (auto, 1fr, 1fr, auto, auto),
+    align: left,
+    stroke: none,
+    inset: (x: 4pt, y: 3pt),
+    table.hline(),
+    table.header([*mean*], [*current rule*], [*recommended criterion*], [*tol*], [*maxiter*]),
+    table.hline(stroke: 0.5pt),
+    [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
+    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [250],
+    [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
+    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
+    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
+    [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
+    [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
+    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`rel_update` of the mean $macron(M)^k$ (\#534)], [$10^(-8)$], [keep],
+    [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
+    table.hline(),
+  ),
+  caption: [Recommended stopping rule of each mean.],
+) <tab-reco>
+
 Second, the affine-invariant step length $d_R (M^(k+1), M^k)$ is
 calibrated: it
 never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
@@ -782,29 +808,6 @@ each mean. For the rules that change, `maxiter` is the largest number of iterati
 the recommended rule needed over all datasets, rounded up; the others keep
 their default. The stops are located on a grid of ratio 1.5, so it is an
 upper bound.
-
-#figure(
-  table(
-    columns: (auto, 1fr, 1fr, auto, auto),
-    align: left,
-    stroke: none,
-    inset: (x: 4pt, y: 3pt),
-    table.hline(),
-    table.header([*mean*], [*current rule*], [*recommended criterion*], [*tol*], [*maxiter*]),
-    table.hline(stroke: 0.5pt),
-    [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
-    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [250],
-    [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
-    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
-    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
-    [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
-    [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`rel_update` of the mean $macron(M)^k$ (\#534)], [$10^(-8)$], [keep],
-    [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
-    table.hline(),
-  ),
-  caption: [Recommended stopping rule of each mean.],
-) <tab-reco>
 
 #show: appendix
 
