@@ -94,8 +94,8 @@
 
 // Rows of the decision for each mean (key: mean|psd): the criterion
 // recommended in @tab-reco, in bold, and the current rule of pyRiemann,
-// with a dagger, when the tables have them (the Wasserstein, ALE, ALM, BMP
-// and cheap rules are not among the benchmarked criteria)
+// with a dagger, when the tables have them (the Wasserstein and ALE rules
+// are not among the benchmarked criteria); none where the criterion is open
 #let decision = (
   "riemann|False": (rec: "residual", cur: "residual"),
   "logdet|False": (rec: "dist_update", cur: "abs_update"),
@@ -103,12 +103,12 @@
   "power p=-0.5|False": (rec: "residual", cur: "residual"),
   "wasserstein|False": (rec: "dist_update", cur: none),
   "wasserstein_rank rank=full|False": (rec: "dist_update", cur: none),
-  "wasserstein_rank rank=data|True": (rec: "grad_bw", cur: none),
+  "wasserstein_rank rank=data|True": (rec: none, cur: none),
   "thompson|False": (rec: none, cur: "abs_update"),
   "ale|False": (rec: "dist_update", cur: none),
-  "alm|False": (rec: "rel_update", cur: none),
-  "bmp|False": (rec: "rel_update", cur: none),
-  "cheap|False": (rec: "rel_update", cur: none),
+  "alm|False": (rec: "spread_iteration", cur: "first_update"),
+  "bmp|False": (rec: "spread_iteration", cur: "first_update"),
+  "cheap|False": (rec: "spread_iteration", cur: "first_update"),
 )
 
 // Table of one group, from data/headline.csv and data/summary.csv
@@ -642,7 +642,7 @@ recorded by the benchmark.
 #figure(
   placement: auto,
   crit-table("alm_bmp_cheap"),
-  caption: [Same as @tab-riemann, ALM, BMP and cheap means (Simulated grid only for ALM and BMP).],
+  caption: [Same as @tab-riemann, ALM, BMP and cheap means (Simulated only for ALM and BMP).],
 ) <tab-alm>
 
 These means iterate on $K$ matrices $M_i^k$ at once and return their
@@ -918,9 +918,9 @@ tables of @results and for the masked means.
   caption: [Thompson and ALE means.]) <fig-thompson>
 
 #figure(image("calibration_alm_bmp_cheap.png", width: 100%),
-  caption: [ALM, BMP and cheap means (Simulated grid only for ALM and
+  caption: [ALM, BMP and cheap means (Simulated only for ALM and
     BMP).]) <fig-alm>
 
 #figure(image("calibration_masked.png", width: 100%),
   caption: [Masked and NaN Riemannian means with the corrected descent,
-    Masked dataset (job 1057815).]) <fig-masked>
+    Masked dataset (job 1059085).]) <fig-masked>
