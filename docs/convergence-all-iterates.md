@@ -140,6 +140,7 @@ stops: `outputs/convergence/stops.csv`.
   iteration as spread_iteration in 99 % of the cases, never more than one
   iteration apart, with the same worst errors, and costs 10 to 40 times
   less; the spectral norm costs less than 1 % of an iteration, except for
-  cheap on a few matrices (9.5 % with 4).
+  cheap on a few matrices (9.5 % with 4). pyRiemann#534 now computes the
+  spread in Frobenius norm.
 - The default `tol=1e-14` of `mean_alm` is below the attainable accuracy of
   ill-conditioned inputs; `1e-10` to `1e-12` would avoid spurious warnings.
