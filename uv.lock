@@ -1999,7 +1999,7 @@ wheels = [
 [[package]]
 name = "pyriemann"
 version = "0.13.dev0"
-source = { git = "https://github.com/sylvchev/pyRiemann?branch=feature%2Fmean-callback#4686ecae67344219de5181f93a506756a36d08ac" }
+source = { git = "https://github.com/sylvchev/pyRiemann?branch=feature%2Fmean-callback#b45a0d5294b5e5ebf8f1a4676667bf3a5680bf80" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "array-api-extra" },
