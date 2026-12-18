@@ -365,21 +365,15 @@ geometrically with ratio 1.5 (1, 2, 3, 4, 6, 9, 13, 19, ...), three times
 per dataset configuration. For a criterion $c$ and a tolerance $"tol"$, the
 rule stops at the first sampled $k$ with $c(M^k) <= "tol"$, written $k^*$,
 $c(M^k)$ standing for $c(M^k, M^(k-1))$. The quality of the stop is the
-true error there divided by the tolerance, $q = e(M^(k^*)) \/ "tol"$, and
-each run falls, at each tolerance, in the first of these outcomes whose
-condition holds:
+true error there divided by the tolerance, $q = e(M^(k^*)) \/ "tol"$.
 
-$ "outcome" = cases(
-  "unmeasurable" & "if" min_k e(M^k) > "tol" \/ 10,
-  "never" & "if" c(M^k) > "tol" "for every sampled" k,
-  "early" & "if" q > 10,
-  "within" 10 dot "tol" quad & "if" 1 < q <= 10,
-  "below tol" & "if" q <= 1,
-) $ <eq-outcome>
-
-A run is unmeasurable when its true error never goes below $"tol" \/ 10$,
-because of the rounding floor or of a reference that has not converged: it
-says nothing at this tolerance and is left out. The columns `p95` of the
+At each tolerance, a run falls in one of five outcomes. It is unmeasurable
+when its true error never goes below $"tol" \/ 10$, that is when
+$min_k e(M^k) > "tol" \/ 10$, because of the rounding floor or of a
+reference that has not converged: it says nothing at this tolerance and is
+left out. A measurable run never stops when $c(M^k) > "tol"$ at every
+sampled $k$; otherwise it stops early when $q > 10$, within $10 dot "tol"$
+when $1 < q <= 10$, and below `tol` when $q <= 1$. The columns `p95` of the
 tables give the 95th percentile of $q$ over the measurable runs that stop.
 The ideal stop, or oracle, is the first $k$ with $e(M^k) <= "tol"$, written
 $k^circle.small$; the ratio $k^* \/ k^circle.small$ counts the extra
@@ -401,7 +395,7 @@ should not notice, and a good criterion should not either.
     + *end*
     + *if* $min_k e(M^k) > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
     + $k^* <-$ first $k$ with $c(M^k) <= "tol"$; never if there is none
-    + $q <- e(M^(k^*)) \/ "tol"$, outcome by Equation @eq-outcome
+    + $q <- e(M^(k^*)) \/ "tol"$; outcome: never, early, within $10 dot "tol"$ or below `tol`
     + oracle $k^circle.small <-$ first $k$ with $e(M^k) <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
   ],
 ) <algo-eval>
@@ -414,8 +408,8 @@ over all the datasets, in #text(fill: q-good)[dark green] up to 1, in
 weight: "bold")[bold red] from 10. The row of the criterion recommended
 for each mean in @tab-reco is in bold, and † marks the current rule of
 pyRiemann when it is one of the criteria of the table. The colour of a
-mark says how the rule stops on that family, with the outcomes of
-Equation @eq-outcome: #sq("good") every measurable
+mark says how the rule stops on that family, with the outcomes
+above: #sq("good") every measurable
 run stops below `tol`; #sq("fair") every measurable run stops below or
 within $10 dot "tol"$; #sq("some") some runs never stop or stop early;
 #sq("poor") 10~% of the runs or more never stop or stop early;
