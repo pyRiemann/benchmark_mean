@@ -52,7 +52,7 @@ INK, INK2, OTHER = "#191919", "#666666", "#9c9c9c"
 
 
 def trajectory(X, init):
-    """Iterates M_k for k = 0 and the grid, criteria at the grid, M_ref."""
+    """Iterates M^k for k = 0 and the grid, criteria at the grid, M_ref."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "Convergence not reached")
         mean = lambda k: mean_riemann(X, tol=0, maxiter=k, init=init)
@@ -90,7 +90,7 @@ def sci(x):
 
 
 def stop(c, tol):
-    """Index in GRID of the first k with c(M_k) <= tol (Algorithm 2)."""
+    """Index in GRID of the first k with c(M^k) <= tol (Algorithm 2)."""
     return int(np.argmax(c <= tol)) if (c <= tol).any() else None
 
 
@@ -109,7 +109,7 @@ def plot(out):
     t = np.trace(M_ref)
     Yx, Yref = cone(X / t), cone(M_ref / t)
     Yk = cone(np.stack([M[k] for k in (0, *GRID)]) / t)
-    # each step moves along the geodesic from M_k to M_k+1 (a few steps
+    # each step moves along the geodesic from M^k to M^(k+1) (a few steps
     # between the later points of the grid, too short to see)
     ks = (0, *GRID)
     arc = np.linspace(0, 1, 40)
@@ -122,7 +122,7 @@ def plot(out):
         )
         / t
     )
-    # frame with the path (M_0 -> M_ref) horizontal, centred on the path,
+    # frame with the path (M^0 -> M_ref) horizontal, centred on the path,
     # and its bend in the plane of the drawing, upwards
     e1 = (Yref - Yk[0]) / np.linalg.norm(Yref - Yk[0])
     bend = (Ya - Yk[0]) - np.outer((Ya - Yk[0]) @ e1, e1)
@@ -234,10 +234,10 @@ def plot(out):
             **kw,
         )
 
-    label(Yk[0], "$M_0$", 0, 4, ha="center", va="bottom")
+    label(Yk[0], "$M^0$", 0, 4, ha="center", va="bottom")
     label(Yref, "$M_\\mathrm{ref}$", -9, 0, ha="right", va="center")
     label(
-        (Yk[1 + stops[0]] + Yref) / 2, "$e_{k^*}$", 1, -3, ha="left", va="top"
+        (Yk[1 + stops[0]] + Yref) / 2, "$e(M^{k^*})$", 1, -3, ha="left", va="top"
     )
     ax.grid(False)
     for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
@@ -273,7 +273,7 @@ def plot(out):
         )
     i, j = stops
     ax.annotate(
-        f"stop at $k^* = {GRID[i]}$: $e_{{k^*}} = {sci(err[i] / RULES[0][2])}$ tol",
+        f"stop at $k^* = {GRID[i]}$: $e(M^{{k^*}}) = {sci(err[i] / RULES[0][2])}$ tol",
         (GRID[i], err[i]),
         xytext=(0, 5),
         textcoords="offset points",
@@ -282,7 +282,7 @@ def plot(out):
         va="bottom",
     )
     ax.annotate(
-        f"stop at $k^* = {GRID[j]}$:\n$e_{{k^*}} = {sci(err[j] / RULES[1][2])}$ tol",
+        f"stop at $k^* = {GRID[j]}$:\n$e(M^{{k^*}}) = {sci(err[j] / RULES[1][2])}$ tol",
         (GRID[j], err[j]),
         xytext=(GRID[j] + 7, err[j] / 5),
         fontsize=6,
@@ -311,7 +311,7 @@ def plot(out):
             marker="o",
             ms=2,
             lw=0.8,
-            label="iterates $M_k$ ($k$ on the grid), geodesic steps",
+            label="iterates $M^k$ ($k$ on the grid), geodesic steps",
         ),
         Line2D(
             [],
@@ -329,7 +329,7 @@ def plot(out):
             lw=1.2,
             marker="o",
             ms=2.5,
-            label=r"error $e_k = d_R(M_k, M_\mathrm{ref})$",
+            label=r"error $e(M^k) = d_R(M^k, M_\mathrm{ref})$",
         ),
         Line2D(
             [],
@@ -339,7 +339,7 @@ def plot(out):
             ls="--",
             marker="o",
             ms=2,
-            label=r"absolute update $\|M_k - M_{k-1}\|_F$",
+            label=r"absolute update $\|M^k - M^{k-1}\|_F$",
         ),
         Line2D(
             [],
@@ -349,7 +349,7 @@ def plot(out):
             ls="--",
             marker="o",
             ms=2,
-            label=r"step length $d_R(M_k, M_{k-1})$",
+            label=r"step length $d_R(M^k, M^{k-1})$",
         ),
     ]
     fig.legend(

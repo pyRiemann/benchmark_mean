@@ -273,11 +273,11 @@ the Wasserstein mean under orthogonal congruences only.
       [$d_R (I, "diag" delta)$, $10^(-6)$, 50],
     [`alm`, `bmp`], [recursive geometric means of Ando, Li and Mathias
       @ando2004, and of Bini, Meini and Poloni @bini2010, iterating on $K$
-      matrices],
-      [rel. update, $10^(-14)$ and $10^(-7)$, 100 and 50],
+      matrices $M_i^k$],
+      [$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$, $10^(-14)$ and $10^(-7)$, 100 and 50],
     [`cheap`], [cheap mean of Bini and Iannazzo @bini2011, iterating on
-      $K$ matrices],
-      [rel. update, $10^(-7)$, 50],
+      $K$ matrices $M_i^k$],
+      [$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$, $10^(-7)$, 50],
     [masked, NaN], [$arg min_M sum_i w_i d_R^2 (U_i^T M U_i, U_i^T X_i U_i)$,
       $U_i$ semi-orthogonal masks of the observed channels @yger2020],
       [descent direction, $10^(-8)$, 100],
@@ -290,25 +290,28 @@ the Wasserstein mean under orthogonal congruences only.
 = Stopping strategies <strategies>
 
 Every iterative mean of pyRiemann follows @algo-mean; the means differ
-by their step $T$ and their criterion $c$ (ALM, BMP and cheap update $K$
-matrices at each step, @alm).
+by their step $T$ and their criterion $c$. As in pyRiemann\#534, $i$
+indexes the matrices, as a subscript, and $k$ the iterations, as a
+superscript: $M^k$ is the $k$-th iterate, not a power. ALM, BMP and cheap
+update $K$ matrices $M_i^k$, $i = 0, dots, K - 1$, at each step and return
+their Euclidean mean $macron(M)^k = 1/K sum_i M_i^k$ (@alm).
 
 #figure(
   kind: "algorithm",
   supplement: [Algorithm],
   pseudocode-list(booktabs: true, numbered-title: [Iterative mean with a stopping rule])[
-    + *input:* matrices $X_1, dots, X_K$, weights $w_i$, criterion $c$, `tol`, `maxiter`
-    + $M_0 <-$ `init`, the weighted Euclidean mean by default
-    + *for* $k = 1, dots, "maxiter"$ *do*
-      + $M_k <- T(M_(k-1))$ #h(1fr) one step: fixed point, gradient or recursion
-      + *if* $c(M_k, M_(k-1)) <= "tol"$ *then return* $M_k$
+    + *input:* matrices $X_0, dots, X_(K-1)$, weights $w_i$, criterion $c$, `tol`, `maxiter`
+    + $M^0 <-$ `init`, the weighted Euclidean mean by default
+    + *for* $k = 0, dots, "maxiter" - 1$ *do*
+      + $M^(k+1) <- T(M^k)$ #h(1fr) one step: fixed point, gradient or recursion
+      + *if* $c(M^(k+1), M^k) <= "tol"$ *then return* $M^(k+1)$
     + *end*
-    + *return* $M_"maxiter"$, with a warning: convergence not reached
+    + *return* $M^"maxiter"$, with a warning: convergence not reached
   ],
 ) <algo-mean>
 
-With $M_k$ the iterate, $Y_i = M_k^(-1/2) X_i M_k^(-1/2)$ the whitened
-matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
+With $M^(k+1)$ the new iterate ($macron(M)^(k+1)$ for ALM, BMP and cheap),
+$Y_i = (M^(k+1))^(-1/2) X_i (M^(k+1))^(-1/2)$ the whitened matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
 means), the benchmark records the criteria of @tab-criteria at every
 iteration.
 
@@ -322,18 +325,18 @@ iteration.
     table.hline(),
     table.header([*criterion*], [*definition*], [*scale-inv.*], [*affine-inv.*]),
     table.hline(stroke: 0.5pt),
-    [`abs_update`], [$norm(M_k - M_(k-1))_F$], [no], [no],
-    [`rel_update`], [$norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$], [yes], [no],
-    [`dist_update`], [step length $d_R (M_k, M_(k-1))$], [yes], [yes],
+    [`abs_update`], [$norm(M^(k+1) - M^k)_F$], [no], [no],
+    [`rel_update`], [$norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$], [yes], [no],
+    [`dist_update`], [step length $d_R (M^(k+1), M^k)$], [yes], [yes],
     [`residual`], [residual of the mean's fixed-point equation, whitened (Riemann: $1/K sum_i log Y_i$; log-det: $2/K sum_i (I + Y_i)^(-1) - I$; power: $1/K sum_i Y_i^p - I$; Wasserstein: $1/K sum_i T_i - I$, $T_i$ the transport map)], [yes], [yes#super[a]],
     [`grad_riemann`], [$norm(1/K sum_i log Y_i)_F$, Riemannian gradient of the Karcher cost], [yes], [yes],
-    [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm(M_k^(1\/2))_F$], [yes], [no],
-    [`cost_excess`], [$F(M_k) \/ F(M_"ref") - 1$, $F$ the mean squared distance], [yes], [as $F$],
-    [`dist_ref`], [true error $d_R (M_k, M_"ref")$ (relative BW distance on PSD inputs)], [yes], [yes#super[b]],
+    [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm((M^(k+1))^(1\/2))_F$], [yes], [no],
+    [`cost_excess`], [$F(M^(k+1)) \/ F(M_"ref") - 1$, $F$ the mean squared distance], [yes], [as $F$],
+    [`dist_ref`], [true error $d_R (M^(k+1), M_"ref")$ (relative BW distance on PSD inputs)], [yes], [yes#super[b]],
     table.hline(),
   ),
   caption: [Criteria recorded by the benchmark. Scale-invariant: unchanged
-    when the matrices are multiplied by $c > 0$ (unit-free); affine-invariant:
+    when the matrices are multiplied by $s > 0$ (unit-free); affine-invariant:
     unchanged under congruence, for a mean equivariant under congruence.
     #super[a] Wasserstein: orthogonal congruences only. #super[b] PSD
     inputs: orthogonal congruences only.],
@@ -350,24 +353,25 @@ not a usable rule.
 The reference $M_"ref"$ of a run is computed once, with the same function
 of pyRiemann on the same inputs, with the same parameters and starting
 point, but with `tol = 0` and `maxiter = 500` (20000 for the masked means,
-which converge slowly). The iteration being deterministic, $M_"ref"$ is the
-500th iterate of the very sequence whose iterates $M_k$ are evaluated.
+which converge slowly). The iteration being deterministic, $M_"ref" = M^500$
+is the 500th iterate of the very sequence whose iterates $M^k$ are evaluated.
 After a breakdown (an iterate not finite, or not positive definite on SPD
 inputs), the reference is the last valid iterate. The error
-$e_k = d_R (M_k, M_"ref")$ is thus the distance to where the iteration
+$e(M^k) = d_R (M^k, M_"ref")$ is thus the distance to where the iteration
 stands after 500 steps, which stands for its limit.
 
 Each mean runs with `tol = 0` and `maxiter = k`, for $k$ sampled
 geometrically with ratio 1.5 (1, 2, 3, 4, 6, 9, 13, 19, ...), three times
 per dataset configuration. For a criterion $c$ and a tolerance $"tol"$, the
-rule stops at the first sampled $k$ with $c(M_k) <= "tol"$, written $k^*$.
-The quality of the stop is the true error there divided by the tolerance,
-$q = e_(k^*) \/ "tol"$ with $e_k = d_R (M_k, M_"ref")$, and each run falls,
-at each tolerance, in the first of these outcomes whose condition holds:
+rule stops at the first sampled $k$ with $c(M^k) <= "tol"$, written $k^*$,
+$c(M^k)$ standing for $c(M^k, M^(k-1))$. The quality of the stop is the
+true error there divided by the tolerance, $q = e(M^(k^*)) \/ "tol"$, and
+each run falls, at each tolerance, in the first of these outcomes whose
+condition holds:
 
 $ "outcome" = cases(
-  "unmeasurable" & "if" min_k e_k > "tol" \/ 10,
-  "never" & "if" c(M_k) > "tol" "for every sampled" k,
+  "unmeasurable" & "if" min_k e(M^k) > "tol" \/ 10,
+  "never" & "if" c(M^k) > "tol" "for every sampled" k,
   "early" & "if" q > 10,
   "within" 10 dot "tol" quad & "if" 1 < q <= 10,
   "below tol" & "if" q <= 1,
@@ -377,7 +381,7 @@ A run is unmeasurable when its true error never goes below $"tol" \/ 10$,
 because of the rounding floor or of a reference that has not converged: it
 says nothing at this tolerance and is left out. The columns `p95` of the
 tables give the 95th percentile of $q$ over the measurable runs that stop.
-The ideal stop, or oracle, is the first $k$ with $e_k <= "tol"$, written
+The ideal stop, or oracle, is the first $k$ with $e(M^k) <= "tol"$, written
 $k^circle.small$; the ratio $k^* \/ k^circle.small$ counts the extra
 iterations.
 
@@ -393,12 +397,12 @@ should not notice, and a good criterion should not either.
   pseudocode-list(booktabs: true, numbered-title: [Evaluation of a rule $(c, "tol")$ on one run])[
     + $M_"ref" <-$ Algorithm 1 with `tol` $= 0$, `maxiter` $= 500$ (20000 for the masked means)
     + *for* $k$ in $1, 2, 3, 4, 6, 9, 13, dots$ *do* #h(1fr) ratio 1.5
-      + run Algorithm 1 with `tol` $= 0$, `maxiter` $= k$; record $c(M_k)$ and $e_k = d_R (M_k, M_"ref")$
+      + run Algorithm 1 with `tol` $= 0$, `maxiter` $= k$; record $c(M^k)$ and $e(M^k) = d_R (M^k, M_"ref")$
     + *end*
-    + *if* $min_k e_k > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
-    + $k^* <-$ first $k$ with $c(M_k) <= "tol"$; never if there is none
-    + $q <- e_(k^*) \/ "tol"$, outcome by Equation @eq-outcome
-    + oracle $k^circle.small <-$ first $k$ with $e_k <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
+    + *if* $min_k e(M^k) > "tol" \/ 10$ *then* the run is unmeasurable at `tol`
+    + $k^* <-$ first $k$ with $c(M^k) <= "tol"$; never if there is none
+    + $q <- e(M^(k^*)) \/ "tol"$, outcome by Equation @eq-outcome
+    + oracle $k^circle.small <-$ first $k$ with $e(M^k) <= "tol"$; extra iterations $<- k^* \/ k^circle.small$
   ],
 ) <algo-eval>
 
@@ -497,12 +501,12 @@ are medians over the matrices.
 
 The 27 RiemannianGaussian configurations of dimension 8 and dispersion
 0.25 are missing: `make_gaussian_blobs` of pyRiemann loops forever there.
-Its slice sampler starts from $x_0 tilde cal(N)(0, I)$ whatever the
+Its slice sampler starts from $x^0 tilde cal(N)(0, I)$ whatever the
 dispersion, and evaluates the density of the log-eigenvalues with
 `np.exp`; with $sigma = 0.25 \/ sqrt(8)$ the density underflows to 0 at
-$x_0$ in about one draw of five (19~%), each task draws its data several
+$x^0$ in about one draw of five (19~%), each task draws its data several
 times, and the shrinkage loop never accepts a point. The same sampler
-restarts every sample from $x_0$, so its draws are not a Markov chain: in
+restarts every sample from $x^0$, so its draws are not a Markov chain: in
 dimension 2, their mean is 0.5 to 0.7 away from that of the exact
 rejection sampler. The RiemannianGaussian clouds are therefore SPD clouds
 of controlled spread rather than exact Riemannian Gaussian samples.
@@ -631,11 +635,13 @@ recorded by the benchmark.
   caption: [Same as @tab-riemann, ALM, BMP and cheap means (Simulated grid only for ALM and BMP).],
 ) <tab-alm>
 
-These means iterate on $K$ matrices at once. The relative update of the
-mean of the iterates is calibrated, and over-estimates the error by orders
-of magnitude for BMP and cheap, which converge superlinearly; the
-criterion pyRiemann uses today, on the first iterate only, is analysed in
-the \#534 report: the criterion on the mean halves the iterations of ALM,
+These means iterate on $K$ matrices $M_i^k$ at once and return their
+Euclidean mean $macron(M)^k$. The relative update of this mean,
+$norm(macron(M)^(k+1) - macron(M)^k)_F \/ norm(macron(M)^k)_F$, is calibrated, and
+over-estimates the error by orders of magnitude for BMP and cheap, which
+converge superlinearly; the criterion pyRiemann uses today,
+$norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$ on the first iterate only, is
+analysed in the \#534 report: the criterion on the mean halves the iterations of ALM,
 and the one on the first iterate fails for BMP when the first weight is
 zero. ALM and BMP are run on the Simulated grid only (too slow for the
 other datasets). #todo[Link the \#534 report once published.]
@@ -645,10 +651,11 @@ other datasets). #todo[Link the \#534 report once published.]
 On pyRiemann master, `maskedmean_riemann` breaks down (non-finite or
 non-positive-definite iterate) in every run of the Masked dataset, its
 criteria staying between 0.2 and 9, and `nanmean_riemann` gives no
-measurable run. The direction master follows,
-$M_i^(1/2) L_i M_i^(1/2)$ lifted by the masks, does not vanish at the
-minimiser of the masked cost: its whitened norm stays near 4 in the runs
-below. The corrected descent of `bugfix/maskedmean-riemann-gradient` (job
+measurable run. The direction followed by master lifts by the
+masks the matrices $(U_i^T M^k U_i)^(1/2) L_i^k (U_i^T M^k U_i)^(1/2)$, with
+$L_i^k$ the logarithm of $U_i^T X_i U_i$ whitened by $U_i^T M^k U_i$; it
+does not vanish at the minimiser of the masked cost: its whitened norm
+stays near 4 in the runs below. The corrected descent of `bugfix/maskedmean-riemann-gradient` (job
 1057584) uses the Riemannian gradient of the masked cost, with
 backtracking, and neither mean breaks down any more.
 
@@ -683,9 +690,10 @@ serve as a criterion.
 The recommendation is to keep the gradient norm with $"tol" = 10^(-8)$ and
 to raise `maxiter` to at least 500. When the masks leave pairs of electrodes never
 observed together, the gradient norm underestimates the error by
-$1 \/ (1 - rho)$: a stop on $Delta_k hat(rho) \/ (1 - hat(rho)) <= "tol"$,
-with $hat(rho) = Delta_k \/ Delta_(k-1)$ the observed contraction of the
-update $Delta_k$, is a candidate, not benchmarked here.
+$1 \/ (1 - rho)$: a stop on
+$hat(rho) \/ (1 - hat(rho)) dot c(M^(k+1)) <= "tol"$, with
+$hat(rho) = c(M^(k+1)) \/ c(M^k)$ the observed contraction of the
+criterion, is a candidate, not benchmarked here.
 
 = Limits <limits>
 
@@ -710,7 +718,7 @@ cancelled. The analysis, run on a laptop, is not counted.
 = Conclusion and recommendations <conclusion>
 
 The recommendations rest on five observations. First, a criterion with a
-unit, such as $norm(M_k - M_(k-1))_F$, depends on the
+unit, such as $norm(M^(k+1) - M^k)_F$, depends on the
 scale of the data. At $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$
 it stops after one iteration in every run, far too early; on matrices
 scaled by $10^6$ it never stops in a third of the runs; only at scale 1
@@ -718,7 +726,7 @@ does it behave (`abs_update` rows of the tables of @results). Every
 recommended criterion is unit-free, and the affine-invariant ones do not
 depend on the conditioning of the data either (@tab-criteria).
 
-Second, the affine-invariant step length $d_R (M_k, M_(k-1))$ is
+Second, the affine-invariant step length $d_R (M^(k+1), M^k)$ is
 calibrated: it
 never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
 on any dataset. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
@@ -726,7 +734,7 @@ below $0.8 dot "tol"$ (log-det, the worst case; at most $4 dot "tol"$).
 The error being itself measured in $d_R$, part of this agreement is by
 construction.
 
-Third, the relative update $norm(M_k - M_(k-1))_F \/ norm(M_(k-1))_F$, as
+Third, the relative update $norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$, as
 cheap
 to compute as the absolute update, stops early on ill-conditioned data: in
 4.5~% of the log-det runs and 9.6~% of the Wasserstein runs at
@@ -743,12 +751,12 @@ and the masked means everywhere.
 Finally, the smallest usable tolerance is about $10^(-8)$, a floor that
 follows from rounding, not only from the experiments. A matrix computed with backward-stable operations
 (products, eigendecompositions) carries a perturbation $delta M$ with
-$norm(delta M)_2 <= c epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
-and $c$ a modest constant. To first order,
+$norm(delta M)_2 <= gamma epsilon norm(M)_2$, $epsilon approx 2 dot 10^(-16)$
+and $gamma$ a modest constant. To first order,
 since $norm(M^(-1/2) delta M M^(-1/2))_F <= sqrt(n) norm(M^(-1))_2
 norm(delta M)_2$,
 $ d_R (M, M + delta M) = norm(M^(-1/2) delta M M^(-1/2))_F
-  <= c sqrt(n) epsilon "cond"(M), $
+  <= gamma sqrt(n) epsilon "cond"(M), $
 and the bound is reached up to the constant when $delta M$ has a
 component along the eigenvector of the smallest eigenvalue, which rounding
 errors generally have. The error of a mean can thus be neither reached
@@ -763,7 +771,7 @@ needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 
 A stopping rule for an iterative mean of SPD matrices should therefore be
 unit-free and, for the affine-invariant means, affine-invariant. The step length
-$d_R (M_k, M_(k-1))$ meets both requirements, costs one generalised
+$d_R (M^(k+1), M^k)$ meets both requirements, costs one generalised
 eigendecomposition per iteration, and is calibrated on every dataset for
 every SPD mean but Thompson's: it is the recommended rule wherever a mean
 has no criterion of its own that does as well. @tab-reco gives the rule for
@@ -782,13 +790,13 @@ upper bound.
     table.header([*mean*], [*current rule*], [*recommended criterion*], [*tol*], [*maxiter*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
-    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M_k, M_(k-1))$], [$10^(-8)$], [250],
+    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [250],
     [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
     [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [relative BW gradient], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-    [`alm`, `bmp`, `cheap`], [relative update of the first iterate], [relative update of the mean (\#534)], [$10^(-8)$], [keep],
+    [`alm`, `bmp`, `cheap`], [relative update of the first iterate, $norm(M_0^(k+1) - M_0^k)_2 \/ norm(M_0^k)_2$], [relative update of the mean, $norm(macron(M)^(k+1) - macron(M)^k)_F \/ norm(macron(M)^k)_F$ (\#534)], [$10^(-8)$], [keep],
     [masked, NaN], [direction of master, $10^(-8)$], [gradient norm (corrected descent)], [$10^(-8)$], [$>= 500$],
     table.hline(),
   ),
@@ -803,10 +811,10 @@ The inputs of @fig-trajectory are 500 matrices of size $2 times 2$ from the
 Simulated generator (scale $10^(-12)$, condition number 10, seed 0). The
 Riemannian mean is run with `tol = 0` for $k$ iterations, $k$ on the grid
 of @algo-eval, and for 500 iterations for the reference $M_"ref"$
-(@protocol). It starts from one of the inputs, $X_2$, instead of the
+(@protocol). It starts from one of the inputs, $X_1$, instead of the
 Euclidean mean: on these data the Euclidean mean differs from the
 Riemannian mean almost only by a scalar factor, so that the path from it is
-a straight ray, bent by 0.1~% of its length; from $X_2$, the first step is
+a straight ray, bent by 0.1~% of its length; from $X_1$, the first step is
 an arc that bows by a quarter of its length.
 
 Panel (a) draws the matrices in the coordinates
@@ -816,9 +824,9 @@ that no embedding is needed. It zooms on the path, turned to run
 horizontally with its bend upwards, with the inputs near it (in gray) and
 the cone (surface and circular sections). The iterates are joined by the
 affine-invariant geodesics along which the iteration moves,
-$M_(k+1) = M_k^(1\/2) exp(nu J_k) M_k^(1\/2)$ with $J_k$ the whitened
-gradient and $nu$ the step size of pyRiemann, so that the step length
-$d_R (M_(k+1), M_k)$ is the length of each arc. The dashed segment is the
+$M^(k+1) = (M^k)^(1\/2) exp(nu J^k) (M^k)^(1\/2)$ with $J^k$ the whitened
+gradient at $M^k$ and $nu$ the step size of pyRiemann, so that the step
+length $d_R (M^(k+1), M^k)$ is the length of each arc. The dashed segment is the
 error of the first stop; the second stop (ring) lies on $M_"ref"$ to the
 eye.
 
@@ -832,7 +840,7 @@ $k^* = 9$ with an error $0.04 dot "tol"$, whatever the scale.
 = Equivariances of the means <equivariances>
 
 A mean $M$ is equivariant under a transformation $g$ of the matrices when
-$M(g(X_1), dots, g(X_K)) = g(M(X_1, dots, X_K))$. @tab-transformations
+$M(g(X_0), dots, g(X_(K-1))) = g(M(X_0, dots, X_(K-1)))$. @tab-transformations
 recalls the transformations, and @tab-equivariance lists the equivariances
 of the iterative means. They were checked numerically on random $4 times 4$ matrices: the deviations are
 below $10^(-13)$ in $d_R$ where the table gives an equivariance (ALE aside,
@@ -848,7 +856,7 @@ $10^(-1)$ where it gives none.
     table.hline(),
     table.header([*transformation*], [*formulation*]),
     table.hline(stroke: 0.5pt),
-    [scaling], [$X_i |-> c X_i$, $c > 0$],
+    [scaling], [$X_i |-> s X_i$, $s > 0$],
     [congruence], [$X_i |-> A X_i A^T$, $A$ invertible],
     [orthogonal congruence], [$X_i |-> Q X_i Q^T$, $Q$ orthogonal],
     [inversion], [$X_i |-> X_i^(-1)$],
