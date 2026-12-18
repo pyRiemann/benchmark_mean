@@ -15,14 +15,17 @@
     tolerance `tol`, or after `maxiter` iterations. The objective is to find,
     for each mean, a criterion that ensures fast and accurate convergence:
     a stop as soon as the error falls below `tol`, and not before, whatever
-    the scale and the conditioning of the data. Six stopping criteria are
+    the scale and the conditioning of the data. Nine stopping criteria are
     benchmarked on the trajectories of eleven iterative means, on simulated
     matrices and on six application datasets (EEG, a simulated industrial
     process, satellite time series, a hyperspectral image, motion capture),
     with up to 873 runs per mean. Rounding bounds the reachable error at
     about $epsilon dot "cond"(M)$, which makes $10^(-8)$ the smallest
     tolerance to use on most data. A criterion, a tolerance and a maximum
-    number of iterations are recommended for each mean.
+    number of iterations are recommended for each mean, except where the
+    mean converges too slowly for a criterion on a single step to be
+    calibrated: the Thompson and masked means, and the fixed-rank
+    Wasserstein mean on PSD inputs.
   ],
   accepted: none,
   bibliography: bibliography("references.bib"),
@@ -171,7 +174,7 @@
 = Summary <summary>
 
 Every iterative mean of pyRiemann stops when a criterion falls below `tol`,
-or after `maxiter` iterations. This report benchmarks six stopping criteria
+or after `maxiter` iterations. This report benchmarks nine stopping criteria
 on the eleven iterative means of pyRiemann (@means, @strategies). Each mean
 is run once with `tol = 0`, every iterate is recorded, and each criterion
 is replayed afterwards to see whether it would have stopped the mean at the
@@ -209,7 +212,7 @@ iterations recommended for each mean.
     table.header([*mean*], [*proposition*], [*what changes*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [keep], [--],
-    [`logdet`], [change], [step length instead of the absolute update, `maxiter` 250],
+    [`logdet`], [change], [step length instead of the absolute update, `maxiter` 200],
     [`power`], [keep], [--],
     [`wasserstein`], [change], [step length; factor iteration for SPD inputs too],
     [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500],
@@ -220,7 +223,8 @@ iterations recommended for each mean.
     table.hline(),
   ),
   caption: [Keep or change the stopping criterion of each mean. The
-    recommended tolerance is $10^(-8)$ for every mean but Thompson's.],
+    recommended tolerance is $10^(-8)$ wherever a criterion is
+    recommended.],
 ) <tab-verdict>
 
 = Means and distances <means>
@@ -721,7 +725,7 @@ $rho \/ (1 - rho) dot "tol"$ within 13~%. For an iteration
 $M^(k+1) = T(M^k)$ whose map contracts distances by $rho < 1$,
 $d_R (T(A), T(B)) <= rho dot d_R (A, B)$, the error is bounded by the last
 step,
-$ e(M^k) <= rho / (1 - rho) dot d_R (M^k, M^(k-1)), $
+$ e(M^k) <= rho / (1 - rho) dot d_R (M^k, M^(k-1)), $ <eq-contraction>
 a bound that is tight when the steps shrink by $rho$ in a fixed direction.
 The masked descent reaches it: no criterion on a single step can be
 calibrated when $rho$ is close to 1. The relative update stops
@@ -744,24 +748,37 @@ after 500 iterations for most means: a mean that has not converged by
 then, such as Thompson's, cannot be judged below its reference error. The error is
 the affine-invariant distance on SPD inputs for every mean, including the
 Wasserstein ones, whose natural metric weighs small eigenvalues less.
+Once the iterates of ALM, BMP and cheap are equal, they are all fixed
+points, and rounding moves their mean steadily: by about
+$4.5 dot 10^(-12)$ per iteration for BMP and up to $2.2 dot 10^(-10)$ for
+ALM on Simulated. Their references are therefore taken after 50
+iterations; with the 100 iterations of the default `maxiter` of ALM, this
+drift made 8 to 11~% of its stops at $10^(-10)$ look early. At
+$10^(-10)$, half of the ALM and BMP runs remain unmeasurable.
 
-The runs use pyRiemann master at commit `49fad2b`, the masked means being
-rerun from `bugfix/maskedmean-riemann-gradient` at `0dcfa45`. Each SLURM
-task runs benchopt on one dataset configuration, and the results are
-merged with `benchopt merge`. The runs took 3704 CPU hours charged on the
-Margaret cluster (normal partition), 29.0 kWh and 970 gCO2e as estimated
-by GA4HPC, the HPC version of Green Algorithms @lannelongue2021, with 8.6 W
-per core, PUE 1.56 and 33.44 gCO2e/kWh. About 6.8 kWh of it
-went to the 27 tasks that hung in `make_gaussian_blobs` before they were
-cancelled. The analysis, run on a laptop, is not counted.
+The runs use the branch `feature/mean-callback` of the fork
+`sylvchev/pyRiemann`, whose means call a callback after each iteration:
+commit `4686eca`, which includes the corrected descent of the masked means
+(`0dcfa45`), and for ALM, BMP and cheap commit `b45a0d5`, whose callback
+also receives the iterates $M_i^k$. Each SLURM task runs benchopt on one
+dataset configuration, and a later run of a mean replaces its earlier
+runs. The runs behind the results took 1310 CPU hours charged on the
+Margaret cluster (normal partition), 10.3 kWh and 345 gCO2e as estimated by
+GA4HPC, the HPC version of Green Algorithms @lannelongue2021, with 8.6 W
+per core, PUE 1.56 and 33.44 gCO2e/kWh. The whole study, with a first
+campaign that sampled the iterations on a grid (3704 CPU hours, 29.0 kWh,
+970 gCO2e) and the tests, took 5214 CPU hours, 42.3 kWh and 1415 gCO2e;
+about 6.8 kWh of it went to the 27 tasks that hung in
+`make_gaussian_blobs` before they were cancelled. The analysis, run on a
+laptop, is not counted.
 
 = Conclusion and recommendations <conclusion>
 
-The recommendations rest on five observations. First, a criterion with a
+The recommendations rest on six observations. First, a criterion with a
 unit, such as $norm(M^(k+1) - M^k)_F$, depends on the
 scale of the data. At $"tol" = 10^(-6)$, on matrices scaled by $10^(-12)$
 it stops after one iteration in every run, far too early; on matrices
-scaled by $10^6$ it never stops in a third of the runs; only at scale 1
+scaled by $10^6$ it never stops in 37~% of the runs; only at scale 1
 does it behave (`abs_update` rows of the tables of @results). Every
 recommended criterion is unit-free, and the affine-invariant ones do not
 depend on the conditioning of the data either (@tab-criteria).
@@ -777,7 +794,7 @@ depend on the conditioning of the data either (@tab-criteria).
     table.header([*mean*], [*current rule*], [*recommended criterion*], [*tol*], [*maxiter*]),
     table.hline(stroke: 0.5pt),
     [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
-    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [250],
+    [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [200],
     [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
     [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
@@ -791,26 +808,37 @@ depend on the conditioning of the data either (@tab-criteria).
 ) <tab-reco>
 
 Second, the affine-invariant step length $d_R (M^(k+1), M^k)$ is
-calibrated: it
-never stops early at $"tol" >= 10^(-8)$, for any SPD mean but Thompson's,
-on any dataset. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
-below $0.8 dot "tol"$ (log-det, the worst case; at most $4 dot "tol"$).
+calibrated wherever the mean converges fast: on SPD inputs it never stops
+early at $"tol" >= 10^(-8)$, for any mean but the Thompson and masked
+means, on any dataset but one, the SCM covariances of NATOPS for the
+Riemannian mean. At $"tol" = 10^(-8)$, 95~% of the errors at the stop are
+below $2.9 dot "tol"$ (log-det, the worst case; at most $7.9 dot "tol"$).
 The error being itself measured in $d_R$, part of this agreement is by
 construction.
 
-Third, the relative update $norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$, as
-cheap
-to compute as the absolute update, stops early on ill-conditioned data: in
-4.5~% of the log-det runs and 9.6~% of the Wasserstein runs at
+Third, no criterion on a single step is calibrated when a mean converges
+linearly and slowly: the error at the stop is then about
+$rho \/ (1 - rho)$ times `tol`, $rho$ the rate of convergence, as the
+bound @eq-contraction predicts. It is 7 to 640 times `tol` for the masked
+means, 10 to 24 times for the fixed-rank Wasserstein mean on PSD inputs
+with independent kernels, and 11 to 19 times for the Riemannian mean on
+NATOPS with the step length. These criteria are left open; a stop on the
+step times $hat(rho) \/ (1 - hat(rho))$, $hat(rho)$ the observed
+contraction, is the candidate (@masked).
+
+Fourth, the relative update $norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$, as
+cheap to compute as the absolute update, stops early on ill-conditioned
+data: in 14~% of the log-det runs and 12~% of the Wasserstein runs at
 $10^(-8)$, and in every masked run. The Frobenius norm is dominated by the
 largest eigenvalues and hides the changes of the small ones, which the
 affine-invariant step weighs equally.
 
-Fourth, some default values of `maxiter` are too small. The default (50 for most
-means, 100 for the power, ALM and masked means) stops log-det before
-$10^(-8)$ on two of the application datasets (up to 211 iterations), ALE
-on one of them (63), the fixed-rank Wasserstein mean on PSD inputs (474),
-and the masked means everywhere.
+Fifth, some default values of `maxiter` are too small. The default (50
+for most means, 100 for the power, ALM and masked means) stops log-det
+before $10^(-8)$ on NATOPS, Salinas and the RiemannianGaussian clouds (up
+to 159 iterations), the fixed-rank Wasserstein mean on PSD inputs (up to
+380), and the masked means everywhere (up to 446 iterations when every
+pair of electrodes is observed together, thousands otherwise).
 
 Finally, the smallest usable tolerance is about $10^(-8)$, a floor that
 follows from rounding, not only from the experiments. A matrix computed with backward-stable operations
@@ -826,8 +854,9 @@ component along the eigenvector of the smallest eigenvalue, which rounding
 errors generally have. The error of a mean can thus be neither reached
 nor measured much below $epsilon dot "cond"(M)$: $2 dot 10^(-10)$ at
 condition number $10^6$, $4 dot 10^(-6)$ on TEP ($2 dot 10^10$). The
-floor is an order of magnitude, not a sharp bound: on TEP the Riemannian
-mean reaches $5 dot 10^(-7)$, about a tenth of $epsilon dot "cond"$, while
+floor is an order of magnitude, not a sharp bound: on TEP the iterates of
+the Riemannian mean settle within $2.5 dot 10^(-7)$ of their reference
+(median over the runs), about a twentieth of $epsilon dot "cond"$, while
 slower iterations stall above it (@wasserstein, @datasets). With
 condition numbers up to about $10^6$, $10^(-8)$ is the smallest tolerance
 that stays above the floor with the margin of $"tol" \/ 10$ the protocol
@@ -836,13 +865,12 @@ needs (@protocol); TEP needs $"tol" >= 10^(-4)$.
 A stopping rule for an iterative mean of SPD matrices should therefore be
 unit-free and, for the affine-invariant means, affine-invariant. The step length
 $d_R (M^(k+1), M^k)$ meets both requirements, costs one generalised
-eigendecomposition per iteration, and is calibrated on every dataset for
-every SPD mean but Thompson's: it is the recommended rule wherever a mean
-has no criterion of its own that does as well. @tab-reco gives the rule for
-each mean. For the rules that change, `maxiter` is the largest number of iterations
-the recommended rule needed over all datasets, rounded up; the others keep
-their default. The stops are located on a grid of ratio 1.5, so it is an
-upper bound.
+eigendecomposition per iteration, and is calibrated wherever the mean
+converges fast: it is the recommended rule wherever a mean has no
+criterion of its own that does as well. @tab-reco gives the rule for each
+mean. For the rules that change, `maxiter` is the next round number above
+the largest number of iterations the recommended rule needed at
+$10^(-8)$ over all datasets; the others keep their default.
 
 #show: appendix
 
