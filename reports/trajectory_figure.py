@@ -237,7 +237,12 @@ def plot(out):
     label(Yk[0], "$M^0$", 0, 4, ha="center", va="bottom")
     label(Yref, "$M_\\mathrm{ref}$", -9, 0, ha="right", va="center")
     label(
-        (Yk[1 + stops[0]] + Yref) / 2, "$e(M^{k^*})$", 1, -3, ha="left", va="top"
+        (Yk[1 + stops[0]] + Yref) / 2,
+        "$e(M^{k^*})$",
+        1,
+        -3,
+        ha="left",
+        va="top",
     )
     ax.grid(False)
     for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
