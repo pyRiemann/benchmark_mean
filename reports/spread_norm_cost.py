@@ -28,10 +28,12 @@ def cost(method, X):
     n_step = 1 if method == "alm" else 3
     t_step = min(timeit.repeat(lambda: step(X, w), number=n_step, repeat=3))
     times = [t_step / n_step]
-    for ord in (2, "fro"):
+    for norm in (2, "fro"):
         t = min(
             timeit.repeat(
-                lambda: _rel(M, Mbar, ord).max(), number=200, repeat=5
+                lambda norm=norm: _rel(M, Mbar, norm).max(),
+                number=200,
+                repeat=5,
             )
         )
         times.append(t / 200)
