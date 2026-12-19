@@ -673,12 +673,16 @@ $10^(-8)$, 17 instead of 18 for ALM), and the iterates agree to `tol` by
 construction when it stops; the spread progression stops as
 `first_update`, its mean as its maximum. The data of the benchmark have no
 zero weight. The study of these criteria on all the iterates
-(#link("https://github.com/sylvchev/benchmark_mean/blob/0a4e7826bc309215e2ab4998ff063c9da015228a/docs/convergence-all-iterates.md")[`docs/convergence-all-iterates.md`])
+(#link("https://github.com/pyRiemann/benchmark_mean/blob/9b0b362280b9779b74cf1890aa0c9619f4095a24/docs/convergence-all-iterates.md")[`docs/convergence-all-iterates.md`])
 adds weights whose first one is zero: after one step, the first iterate of
 BMP is then the BMP mean of the other matrices and no longer moves, and
 `first_update` returns a mean off by 25 times `tol` at $10^(-8)$, while
 `spread_iteration` keeps every error below $0.5 dot "tol"$. It is therefore
-recommended, as in pyRiemann\#534, with $"tol" = 10^(-8)$. The relative
+recommended, as in pyRiemann\#534, with $"tol" = 10^(-8)$. pyRiemann\#534
+computes the spread in Frobenius norm, 10 to 40 times cheaper than the
+spectral norm benchmarked here; in the study, the two stop at the same
+iteration in 1184 of 1195 stops, never more than one iteration apart, with
+the same worst errors. The relative
 update of the returned mean $macron(M)^k$ is calibrated too and halves the
 iterations of ALM (9 instead of 17 at $10^(-8)$), but stops while the
 iterates still disagree. ALM and BMP are run on the Simulated
