@@ -168,7 +168,7 @@
 
 #block(fill: rgb("#fff3e0"), inset: 8pt, radius: 3pt, width: 100%)[
   *Draft for review.* All datasets are in (8 families, up to 873 SPD runs
-  per mean). Red bracketed notes mark what is left.
+  per mean).
 ]
 
 = Summary <summary>
@@ -643,8 +643,10 @@ are measurable, every criterion stops early, in a third (absolute update)
 to almost all (relative update) of them: the update shrinks faster than
 the error. No criterion can be
 recommended from these runs; `maxiter` is the only control that does what
-it says. #todo[A criterion on the change over a window of iterations is
-left to test.]
+it says. A criterion on the change over a window of iterations, rather than
+over one step, is the natural candidate; testing it needs a reference
+converged well below $10^(-4)$, that is, many more than the 500 iterations
+used here, and is left to future work.
 
 The ALE mean is calibrated with the step length (95~% of the errors
 below $0.13 dot "tol"$ at $10^(-8)$) and with the relative update (95~%
