@@ -25,7 +25,8 @@
     number of iterations are recommended for each mean, except where the
     mean converges too slowly for a criterion on a single step to be
     calibrated: the Thompson and masked means, and the fixed-rank
-    Wasserstein mean on PSD inputs.
+    Wasserstein mean on PSD inputs. They are implemented in pyRiemann\#534,
+    \#537 and \#544.
   ],
   accepted: none,
   bibliography: bibliography("references.bib"),
@@ -204,27 +205,27 @@ iterations recommended for each mean.
 
 #figure(
   table(
-    columns: (auto, auto, 1fr),
+    columns: (auto, auto, 1fr, auto),
     align: left,
     stroke: none,
     inset: (x: 4pt, y: 3pt),
     table.hline(),
-    table.header([*mean*], [*proposition*], [*what changes*]),
+    table.header([*mean*], [*proposition*], [*what changes*], [*pyRiemann*]),
     table.hline(stroke: 0.5pt),
-    [`riemann`], [keep], [--],
-    [`logdet`], [change], [step length instead of the absolute update, `maxiter` 200],
-    [`power`], [keep], [--],
-    [`wasserstein`], [change], [step length; factor iteration for SPD inputs too],
-    [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500],
-    [`thompson`], [open], [no calibrated criterion found],
-    [`ale`], [change], [step length, `maxiter` 100],
-    [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration` (\#534); `maxiter` 50 for ALM],
-    [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion],
+    [`riemann`], [keep], [--], [--],
+    [`logdet`], [change], [step length instead of the absolute update, `maxiter` 200], [\#537],
+    [`power`], [keep], [--], [\#537],
+    [`wasserstein`], [change], [step length; factor iteration for SPD inputs too], [\#537],
+    [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500], [\#537],
+    [`thompson`], [open], [no calibrated criterion found], [\#537],
+    [`ale`], [change], [step length, `maxiter` 100], [\#537],
+    [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration`; `maxiter` 50 for ALM], [\#534, \#537],
+    [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion], [\#544],
     table.hline(),
   ),
-  caption: [Keep or change the stopping criterion of each mean. The
-    recommended tolerance is $10^(-8)$ wherever a criterion is
-    recommended.],
+  caption: [Keep or change the stopping criterion of each mean, and the
+    pull request of pyRiemann that implements the change. The recommended
+    tolerance is $10^(-8)$ wherever a criterion is recommended.],
 ) <tab-verdict>
 
 = Means and distances <means>
@@ -317,11 +318,8 @@ their Euclidean mean $macron(M)^k = 1/K sum_i M_i^k$ (@alm).
 With $M^(k+1)$ the new iterate ($macron(M)^(k+1)$ for ALM, BMP and cheap),
 $Y_i = (M^(k+1))^(-1/2) X_i (M^(k+1))^(-1/2)$ the whitened matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
 means), the benchmark records the criteria of @tab-criteria at every
-iteration. The criteria and the errors are computed on the symmetric parts
-$(M + M^T) \/ 2$ of the iterates: the means that invert matrices with a
-linear solve, log-det and the power means among them, return slightly
-non-symmetric matrices, and $d_R$ reads one triangle of its arguments
-(pyRiemann\#545).
+iteration, on the symmetric parts $(M + M^T) \/ 2$ of the iterates, since
+some means return slightly non-symmetric matrices (pyRiemann\#545).
 
 #figure(
   placement: auto,
@@ -355,11 +353,8 @@ non-symmetric matrices, and $d_R$ reads one triangle of its arguments
 
 The update criteria (`abs_update`, `rel_update`, `dist_update`) apply to
 every mean, to the returned mean $macron(M)^k$ for ALM, BMP and cheap.
-pyRiemann\#537 names them `"absolute"`, `"relative"` and `"step"`, the
-values of the parameter `crit` of `mean_logdet`, `mean_thompson` and
-`mean_wasserstein`; in `mean_wasserstein`, the first two apply to the
-factor $Y$ of $M = Y Y^T$, and `"step"` is the relative BW length of the
-step when the mean can be singular. The
+pyRiemann\#537 calls them `"absolute"`, `"relative"` and `"step"`, the
+values of its parameter `crit`. The
 criteria on the iterates $M_i^k$ of these three means are those of
 pyRiemann\#534: `first_update`, the rule of pyRiemann, on the first iterate
 only; `spread_iteration`, the spread of the iterates around their mean,
@@ -637,7 +632,8 @@ converges linearly and slowly: the runs that stop early at $10^(-8)$ need
 the relative BW gradient, 10 to 24 times `tol`, is
 $rho \/ (1 - rho) dot "tol"$ within 12~%, $rho$ between 0.91 and 0.96,
 as for the masked means (@masked). The criterion of this mean is left open, with
-`maxiter` at least 500 against 50 by default.
+`maxiter` at least 500 against 50 by default. pyRiemann\#537 stops it on
+the relative BW length of the step.
 
 == Thompson and ALE means <thompson>
 
@@ -657,7 +653,8 @@ recommended from these runs; `maxiter` is the only control that does what
 it says. A criterion on the change over a window of iterations, rather than
 over one step, is the natural candidate; testing it needs a reference
 converged well below $10^(-4)$, that is, many more than the 500 iterations
-used here, and is left to future work.
+used here, and is left to future work. pyRiemann\#537 stops it on the step
+length, with its default `tol` and `maxiter`.
 
 The ALE mean is calibrated with the step length (95~% of the errors
 below $0.13 dot "tol"$ at $10^(-8)$) and with the relative update (95~%
@@ -665,7 +662,8 @@ below $0.8 dot "tol"$ at $10^(-8)$; at most $9.9 dot "tol"$, on Simulated
 at $10^(-4)$). The step length is recommended, for uniformity with the
 other means; it needs up to 50 iterations (NATOPS), the default
 `maxiter`. Its own criterion $d_R (I, "diag" delta)$ is not
-recorded by the benchmark.
+recorded by the benchmark; it is close to the length of the previous step,
+so the mean returned one more estimate than needed (pyRiemann\#537).
 
 == ALM, BMP and cheap means <alm>
 
@@ -817,7 +815,7 @@ depend on the conditioning of the data either (@tab-criteria).
     [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
     [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [200],
     [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
-    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [50],
+    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [500],
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
@@ -891,7 +889,8 @@ converges fast: it is the recommended rule wherever a mean has no
 criterion of its own that does as well. @tab-reco gives the rule for each
 mean. For the rules that change, `maxiter` is the next round number above
 the largest number of iterations the recommended rule needed at
-$10^(-8)$ over all datasets; the others keep their default.
+$10^(-8)$ over all datasets, except the full-rank Wasserstein mean, which
+shares the 500 of the fixed-rank mean; the others keep their default.
 
 #show: appendix
 
