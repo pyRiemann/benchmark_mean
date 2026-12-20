@@ -77,6 +77,17 @@ repetitions: use a cluster. Results are written in `outputs/` (parquet and
 HTML). The covariances of real EEG are cached in `$BENCHMARK_MEAN_CACHE`
 (default `~/.cache/benchmark_mean`).
 
+## Cache
+
+benchopt caches each run in `__cache__/`, keyed on the parameters and on the
+file of each solver, dataset and objective. The key ignores
+`benchmark_utils/`, where the solvers and the criteria are implemented, and
+the installed pyRiemann: after changing either, rerun the solvers with `-f`
+(for example `-f riemann -f logdet`), which recomputes them and updates the
+cache, delete `__cache__/`, or run in a fresh copy. `--no-cache` is not
+enough: it leaves the old results in the cache, and they come back at the
+next run without it.
+
 ## Test
 
 ```bash
