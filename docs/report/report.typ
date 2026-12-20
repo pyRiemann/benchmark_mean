@@ -218,7 +218,7 @@ iterations recommended for each mean.
     [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500],
     [`thompson`], [open], [no calibrated criterion found],
     [`ale`], [change], [step length, `maxiter` 100],
-    [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration` (\#534)],
+    [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration` (\#534); `maxiter` 50 for ALM],
     [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion],
     table.hline(),
   ),
@@ -691,8 +691,11 @@ adds weights whose first one is zero: after one step, the first iterate of
 BMP is then the BMP mean of the other matrices and no longer moves, and
 `first_update` returns a mean off by 25 times `tol` at $10^(-8)$, while
 `spread_iteration` keeps every error below $0.5 dot "tol"$. It is therefore
-recommended, as in pyRiemann\#534, with $"tol" = 10^(-8)$. pyRiemann\#534
-computes the spread in Frobenius norm, 10 to 40 times cheaper than the
+recommended, as in pyRiemann\#534, with $"tol" = 10^(-8)$. With it, ALM
+stops at $10^(-8)$ after at most 17 iterations in the benchmark, and 27 in
+the study of all the iterates, on means of 3 matrices: `maxiter` 50 rather
+than 100 suffices, and it also bounds the inner means, which receive it.
+pyRiemann\#534 computes the spread in Frobenius norm, 10 to 40 times cheaper than the
 spectral norm benchmarked here; in the study, the two stop at the same
 iteration in 1184 of 1195 stops, never more than one iteration apart, with
 the same worst errors. The relative
@@ -818,7 +821,7 @@ depend on the conditioning of the data either (@tab-criteria).
     [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
-    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`spread_iteration` (\#534)], [$10^(-8)$], [keep],
+    [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`spread_iteration` (\#534)], [$10^(-8)$], [50],
     [masked, NaN], [direction of master, $10^(-8)$], [none found (corrected descent)], [--], [$>= 500$],
     table.hline(),
   ),
