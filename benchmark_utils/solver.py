@@ -2,17 +2,10 @@ import warnings
 
 import numpy as np
 from benchopt import BaseSolver
-from benchopt.stopping_criterion import StoppingCriterion
+from benchopt.stopping_criterion import NoCriterion
 from pyriemann.geometry.mean import mean_functions
 
 from benchmark_utils.criteria import is_pd, stack_criteria
-
-
-class EveryIterate(StoppingCriterion):
-    """Evaluate every recorded iterate: the replay of the record ends the run."""
-
-    def check_convergence(self, objective_list):
-        return False, 0.0
 
 
 class MeanSolver(BaseSolver):
@@ -26,7 +19,8 @@ class MeanSolver(BaseSolver):
     """
 
     sampling_strategy = "callback"
-    stopping_criterion = EveryIterate(key_to_monitor="monitor")
+    # evaluate every recorded iterate: the replay of the record ends the run
+    stopping_criterion = NoCriterion(key_to_monitor="monitor")
 
     @staticmethod
     def get_next(stop_val):
