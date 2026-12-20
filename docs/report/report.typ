@@ -25,8 +25,8 @@
     number of iterations are recommended for each mean, except where the
     mean converges too slowly for a criterion on a single step to be
     calibrated: the Thompson and masked means, and the fixed-rank
-    Wasserstein mean on PSD inputs. They are implemented in pyRiemann\#534,
-    \#537 and \#544.
+    Wasserstein mean on PSD inputs. These recommendations are implemented
+    in pyRiemann\#534, \#537 and \#544.
   ],
   accepted: none,
   bibliography: bibliography("references.bib"),
