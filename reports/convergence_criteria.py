@@ -43,6 +43,14 @@ INK2 = "#666666"
 # distance to the diagonal, up to ZONE_ALPHA at ZONE_DECADES decades
 SAFE, EARLY_ZONE = "#127c74", "#c93d1a"
 ZONE_ALPHA, ZONE_DECADES = 0.32, 6
+# criteria corrected for a linear convergence, see corrected()
+CORRECTED = (
+    "dist_update",
+    "rel_update",
+    "grad_riemann",
+    "grad_bw",
+    "residual",
+)
 # group: (means, criteria of the figure, more criteria of the table)
 GROUPS = {
     "riemann": (
@@ -57,12 +65,12 @@ GROUPS = {
             "wasserstein_rank rank=data",
         ),
         ("grad_bw", "rel_update", "dist_update"),
-        ("abs_update",),
+        ("abs_update", "grad_bw_corrected", "dist_update_corrected"),
     ),
     "thompson_ale": (
         ("thompson", "ale"),
         ("abs_update", "rel_update", "dist_update"),
-        (),
+        ("dist_update_corrected", "rel_update_corrected"),
     ),
     "alm_bmp_cheap": (
         ("alm", "bmp", "cheap"),
@@ -78,7 +86,12 @@ GROUPS = {
     "masked": (
         ("maskedmean_riemann", "nanmean_riemann"),
         ("residual", "grad_riemann", "rel_update"),
-        ("abs_update",),
+        (
+            "abs_update",
+            "grad_riemann_corrected",
+            "dist_update_corrected",
+            "rel_update_corrected",
+        ),
     ),
 }
 # figure of the main text: the two means whose rule changes most
@@ -98,6 +111,7 @@ def mean_label(solver_name):
 def own(crit, mean):
     """Whether ``crit`` vanishes at ``mean``: the Riemannian and BW
     gradients only do at their own means."""
+    crit = crit.removesuffix("_corrected")
     if crit == "grad_riemann":
         return mean in ("riemann", "maskedmean_riemann", "nanmean_riemann")
     if crit == "grad_bw":
@@ -129,6 +143,57 @@ def load(paths):
     )
 
 
+def _corrected(c, c_prev, consecutive):
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rho = c / c_prev
+        out = np.where(rho < 1, rho / (1 - rho) * c, np.inf)
+    return np.where(consecutive & (c_prev > 0) & np.isfinite(c), out, np.nan)
+
+
+def corrected(k, c):
+    """Criterion corrected for a linear convergence, on one run.
+
+    A criterion that contracts by ``rho`` per iteration leaves an error of
+    about ``rho / (1 - rho) * c_k`` (@eq-contraction of the report);
+    ``rho`` is estimated by the last ratio ``c_k / c_(k-1)``. Infinite where
+    the criterion does not decrease (no stop), NaN without the value of the
+    previous iteration.
+
+    Parameters
+    ----------
+    k : ndarray, shape (n_points,)
+        Iterations, increasing.
+    c : ndarray, shape (n_points,)
+        Criterion at each iteration.
+
+    Returns
+    -------
+    out : ndarray, shape (n_points,)
+        Corrected criterion.
+    """
+    k, c = np.asarray(k, float), np.asarray(c, float)
+    c_prev = np.r_[np.nan, c[:-1]]
+    consecutive = np.r_[False, np.diff(k) == 1]
+    return _corrected(c, c_prev, consecutive)
+
+
+def add_corrected(df):
+    """Columns ``<crit>_corrected`` of the criteria of CORRECTED, see
+    corrected(), computed run by run."""
+    keys = ["dataset_name", "solver_name", "idx_rep"]
+    df = df.sort_values([*keys, "stop_val"])
+    g = df.groupby(keys, sort=False)
+    consecutive = (df["stop_val"] - g["stop_val"].shift()).to_numpy() == 1
+    for crit in CORRECTED:
+        if crit in df:
+            df[f"{crit}_corrected"] = _corrected(
+                df[crit].to_numpy(float),
+                g[crit].shift().to_numpy(float),
+                consecutive,
+            )
+    return df
+
+
 def floor(err):
     """Rounding floor of the error of one run: the median over the last
     tenth of its iterates. The minimum would catch lucky dips below it."""
@@ -156,7 +221,9 @@ def stops(df):
             "floor": floor(err),
             "k_max": k.max(),
         }
-        for crit in CRITERIA:
+        for crit in (*CRITERIA, *(f"{c}_corrected" for c in CORRECTED)):
+            if crit not in run:
+                continue
             c = run[crit].to_numpy(float)
             if np.isnan(c).all() or not own(crit, common["mean"]):
                 continue
@@ -381,7 +448,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("results", nargs="+")
     args = parser.parse_args()
-    df = load(args.results)
+    df = add_corrected(load(args.results))
     st = stops(df)
     Path("outputs/report").mkdir(parents=True, exist_ok=True)
     st.to_csv("outputs/report/stops.csv", index=False)

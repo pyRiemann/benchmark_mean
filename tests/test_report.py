@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from reports.convergence_criteria import floor, load
+from reports.convergence_criteria import corrected, floor, load
 
 
 def _results(solver, n_iter, dist_ref):
@@ -41,3 +41,25 @@ def test_floor_is_the_median_error_of_the_last_iterates():
     err[95] = 1e-13
     assert floor(err) == pytest.approx(1e-9)
     assert np.isnan(floor(np.full(5, np.nan)))
+
+
+def test_corrected_is_the_error_of_a_linear_convergence():
+    # c_k = rho^k: the error after k, sum of the next steps, is
+    # rho / (1 - rho) * c_k
+    rho, k = 0.9, np.arange(6.0)
+    c = rho**k
+    out = corrected(k, c)
+    assert np.isnan(out[0])  # no previous value
+    np.testing.assert_allclose(out[1:], rho / (1 - rho) * c[1:])
+
+
+def test_corrected_never_stops_without_contraction():
+    # the criterion grows or stalls: inf; a gap in the iterations or a
+    # zero previous value: NaN
+    k = np.array([0.0, 1, 2, 3, 5, 6])
+    c = np.array([1.0, 2.0, 2.0, 0.0, 0.5, 0.25])
+    out = corrected(k, c)
+    assert np.isinf(out[1]) and np.isinf(out[2])
+    assert out[3] == 0.0  # exact convergence stops
+    assert np.isnan(out[4])  # k 3 -> 5
+    assert out[5] == pytest.approx(0.25)  # rho = 0.5
