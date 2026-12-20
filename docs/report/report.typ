@@ -317,7 +317,11 @@ their Euclidean mean $macron(M)^k = 1/K sum_i M_i^k$ (@alm).
 With $M^(k+1)$ the new iterate ($macron(M)^(k+1)$ for ALM, BMP and cheap),
 $Y_i = (M^(k+1))^(-1/2) X_i (M^(k+1))^(-1/2)$ the whitened matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
 means), the benchmark records the criteria of @tab-criteria at every
-iteration.
+iteration. The criteria and the errors are computed on the symmetric parts
+$(M + M^T) \/ 2$ of the iterates: the means that invert matrices with a
+linear solve, log-det and the power means among them, return slightly
+non-symmetric matrices, and $d_R$ reads one triangle of its arguments
+(pyRiemann\#545).
 
 #figure(
   placement: auto,
@@ -350,7 +354,12 @@ iteration.
 ) <tab-criteria>
 
 The update criteria (`abs_update`, `rel_update`, `dist_update`) apply to
-every mean, to the returned mean $macron(M)^k$ for ALM, BMP and cheap. The
+every mean, to the returned mean $macron(M)^k$ for ALM, BMP and cheap.
+pyRiemann\#537 names them `"absolute"`, `"relative"` and `"step"`, the
+values of the parameter `crit` of `mean_logdet`, `mean_thompson` and
+`mean_wasserstein`; in `mean_wasserstein`, the first two apply to the
+factor $Y$ of $M = Y Y^T$, and `"step"` is the relative BW length of the
+step when the mean can be singular. The
 criteria on the iterates $M_i^k$ of these three means are those of
 pyRiemann\#534: `first_update`, the rule of pyRiemann, on the first iterate
 only; `spread_iteration`, the spread of the iterates around their mean,
