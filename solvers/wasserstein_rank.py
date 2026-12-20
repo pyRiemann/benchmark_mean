@@ -15,6 +15,9 @@ class Solver(MeanSolver):
     parameters = {"rank": ["full", "data"]}
     test_config = {"rank": "data", "dataset": {"kernel": "common"}}
     kernels = ("none", "independent", "common")
+    # PSD inputs converge with a rate of 0.91 to 0.96 and need up to 380
+    # iterations to reach 1e-8: margin for the reference
+    ref_maxiter = 5000
 
     def skip(self):
         if self.rank == "data" and self.dataset_.kernel == "none":
