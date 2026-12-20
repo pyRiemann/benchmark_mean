@@ -613,15 +613,17 @@ equation in $M$. Rounding is amplified by about $"cond"(M)$: at condition
 number $10^6$ the iterates jitter at a relative BW error of
 $2 dot 10^(-10) approx epsilon dot "cond"$ ($d_R approx 3 dot 10^(-5)$),
 while the factor iteration of `mean_wasserstein(rank=n)` reaches
-$4 dot 10^(-16)$ in 9 iterations, at about half the cost per iteration on this configuration
-(`reports/wasserstein_floor.py`). Half of the Simulated SPD runs of the
+$4 dot 10^(-16)$ in 9 iterations (`reports/wasserstein_floor.py`). One
+of its iterations costs 0.7 times an iteration of the log/exp maps on this
+configuration (4 matrices of size 16), but 1.7 times for 100 matrices of
+size 22 (pyRiemann\#537). Half of the Simulated SPD runs of the
 log/exp iteration are unmeasurable for this reason (81 of 162), and 135 of
 873 over all datasets at $10^(-8)$, against 18 for the factor iteration,
 all on TEP. On the Tennessee Eastman covariances (condition number
 $2 dot 10^(10)$) the log/exp iteration does not settle: its last 50
 iterates stay at $d_R approx 2$ from its reference (median over the runs),
 against $10^(-8)$ for the factor iteration. The factor iteration is therefore proposed for SPD inputs
-too.
+too; pyRiemann\#537 uses it.
 
 On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only the
 fixed-rank mean with the rank of the data converges reliably, and no
