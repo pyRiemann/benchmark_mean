@@ -316,7 +316,8 @@ their Euclidean mean $macron(M)^k = 1/K sum_i M_i^k$ (@alm).
 ) <algo-mean>
 
 With $M^(k+1)$ the new iterate ($macron(M)^(k+1)$ for ALM, BMP and cheap),
-$Y_i = (M^(k+1))^(-1/2) X_i (M^(k+1))^(-1/2)$ the whitened matrices and $M_"ref"$ the same mean run for 500 iterations (20000 for the masked
+$Y_i = (M^(k+1))^(-1/2) X_i (M^(k+1))^(-1/2)$ the whitened matrices and $M_"ref"$ the same mean run for 500 iterations (5000 for Thompson and
+for the fixed-rank Wasserstein mean on PSD inputs, 20000 for the masked
 means), the benchmark records the criteria of @tab-criteria at every
 iteration, on the symmetric parts $(M + M^T) \/ 2$ of the iterates, since
 some means return slightly non-symmetric matrices (pyRiemann\#545).
@@ -340,6 +341,7 @@ some means return slightly non-symmetric matrices (pyRiemann\#545).
     [`residual`], [residual of the mean's fixed-point equation, whitened (Riemann: $1/K sum_i log Y_i$; log-det: $2/K sum_i (I + Y_i)^(-1) - I$; power: $1/K sum_i Y_i^p - I$; Wasserstein: $1/K sum_i T_i - I$, $T_i$ the transport map)], [yes], [yes#super[a]],
     [`grad_riemann`], [$norm(1/K sum_i log Y_i)_F$, Riemannian gradient of the Karcher cost], [yes], [yes],
     [`grad_bw`], [Bures-Wasserstein gradient of the Wasserstein cost, relative to $norm((M^(k+1))^(1\/2))_F$], [yes], [no],
+    [`<c>_corrected`], [$hat(rho) \/ (1 - hat(rho)) dot c^(k+1)$, $hat(rho) = c^(k+1) \/ c^k$, for $c$ the step length, the relative update, the residual or a gradient; $+infinity$ when $hat(rho) >= 1$], [as $c$], [as $c$],
     [`cost_excess`], [$F(M^(k+1)) \/ F(M_"ref") - 1$, $F$ the mean squared distance], [yes], [as $F$],
     [`dist_ref`], [true error $d_R (M^(k+1), M_"ref")$ (relative BW distance on PSD inputs)], [yes], [yes#super[b]],
     table.hline(),
@@ -364,6 +366,15 @@ and gradients vanish only at the mean they belong
 to, and exist only for the means defined by an equation: Thompson, ALM, BMP,
 cheap and ALE have none. `cost_excess` needs $M_"ref"$: it is a diagnostic,
 not a usable rule.
+
+The corrected criteria multiply a criterion $c$ by
+$hat(rho) \/ (1 - hat(rho))$, $hat(rho)$ its contraction over the last
+iteration: when the iteration contracts distances by $rho$, the error left
+after a step is bounded by $rho \/ (1 - rho)$ times the step
+(@eq-contraction in @masked). They cost no more than $c$, need its value at
+the previous iteration, and never stop while $c$ does not decrease. They
+are computed afterwards from the recorded criteria, and listed in the
+tables of the means that converge linearly and slowly.
 
 = Evaluation of criteria <protocol>
 
@@ -621,19 +632,25 @@ against $10^(-8)$ for the factor iteration. The factor iteration is therefore pr
 too; pyRiemann\#537 uses it.
 
 On rank-deficient (PSD) inputs (last block of @tab-wasserstein), only the
-fixed-rank mean with the rank of the data converges reliably, and no
-criterion is calibrated for it. The relative BW gradient and the step
-length stop early in 7 to 13~% of the runs at every tolerance from
+fixed-rank mean with the rank of the data converges reliably; its
+reference is taken after 5000 iterations. The relative BW gradient and the
+step length stop early in 14 to 16~% of the runs at every tolerance from
 $10^(-4)$ to $10^(-8)$, all on Simulated matrices with independent
 kernels; on BNCI with common average reference and on Simulated matrices
 with a common kernel, neither does. On independent kernels the iteration
 converges linearly and slowly: the runs that stop early at $10^(-8)$ need
-150 to 380 iterations to reach this error, and the error at the stop of
-the relative BW gradient, 10 to 24 times `tol`, is
-$rho \/ (1 - rho) dot "tol"$ within 12~%, $rho$ between 0.91 and 0.96,
-as for the masked means (@masked). The criterion of this mean is left open, with
-`maxiter` at least 500 against 50 by default. pyRiemann\#537 stops it on
-the relative BW length of the step.
+180 to 2218 iterations to reach this error (more than 500 in 21 of the 162
+runs on independent kernels), and the error at the stop of the step length
+is 11 to 81 times `tol`, as for the masked means (@masked). The corrected
+step length (@strategies) stops early in at most 0.7~% of the runs from
+$10^(-4)$ to $10^(-10)$, 95~% of the errors staying below
+$2.2 dot "tol"$; on independent kernels it stops at the oracle iteration,
+with errors up to $1.0005 dot "tol"$. Its only early stops, 3 of the 162
+runs on common kernels at $10^(-8)$ with errors up to $10.7 dot "tol"$,
+come in the first 7 iterations, where one ratio is a poor estimate of the
+rate. pyRiemann\#537 stops this mean on the relative BW length of the
+step, with `maxiter` 500, which leaves 21 of these 162 runs above
+$10^(-8)$.
 
 == Thompson and ALE means <thompson>
 
@@ -643,18 +660,21 @@ the relative BW length of the step.
   caption: [Same as @tab-riemann, Thompson and ALE means.],
 ) <tab-thompson>
 
-The inductive Thompson mean converges sublinearly: after 500 iterations,
-the reference is not converged below about $10^(-4)$, so the runs are
-unmeasurable at smaller tolerances. At $10^(-4)$, where about half the runs
-are measurable, every criterion stops early, in a third (absolute update)
-to almost all (relative update) of them: the update shrinks faster than
-the error. No criterion can be
-recommended from these runs; `maxiter` is the only control that does what
-it says. A criterion on the change over a window of iterations, rather than
-over one step, is the natural candidate; testing it needs a reference
-converged well below $10^(-4)$, that is, many more than the 500 iterations
-used here, and is left to future work. pyRiemann\#537 stops it on the step
-length, with its default `tol` and `maxiter`.
+The inductive Thompson mean converges sublinearly. Its reference is taken
+after 5000 iterations: the runs are measurable at $10^(-4)$ (782 of 873),
+rarely at $10^(-6)$ (15, on BreizhCrops and the RiemannianGaussian
+clouds) and never at $10^(-8)$. At $10^(-4)$, every criterion on one step
+stops early, in 49~% (absolute update) to 98~% (relative update) of the
+runs: the update shrinks faster than the error. The corrected step length
+does not fix it: it stops early in 49~% of the runs at $10^(-4)$, with
+errors up to $660 dot "tol"$, on every family but NATOPS; on the 15 runs
+measurable at $10^(-6)$ it never does (95~% of the errors below
+$1.4 dot "tol"$), with a median of 1.07 times the iterations of the oracle
+stop. The correction assumes a fixed rate of contraction, which a
+sublinear convergence does not have. No criterion can be recommended from
+these runs; `maxiter` is the only control that does what it says.
+pyRiemann\#537 stops it on the step length, with its default `tol` and
+`maxiter`.
 
 The ALE mean is calibrated with the step length (95~% of the errors
 below $0.13 dot "tol"$ at $10^(-8)$) and with the relative update (95~%
@@ -745,26 +765,31 @@ $d_R (T(A), T(B)) <= rho dot d_R (A, B)$, the error is bounded by the last
 step,
 $ e(M^k) <= rho / (1 - rho) dot d_R (M^k, M^(k-1)), $ <eq-contraction>
 a bound that is tight when the steps shrink by $rho$ in a fixed direction.
-The masked descent reaches it: no criterion on a single step can be
-calibrated when $rho$ is close to 1. The relative update stops
+The masked descent reaches it: a criterion on a single step, compared
+with `tol` as is, cannot be calibrated when $rho$ is close to 1. The relative update stops
 $10^3$ to $3 dot 10^5$ times too early: the update concentrates on the
 small eigenvalues, invisible in the Frobenius norm. The direction of master
 does not vanish at the minimiser and cannot serve as a criterion.
 
-The corrected descent is recommended, with `maxiter` at least 500 when
-every pair of electrodes is observed together (an error of $10^(-8)$ is
-reached within 446 iterations), more than $10^4$ otherwise (up to 10601),
-and its criterion is left open. A stop on
-$hat(rho) \/ (1 - hat(rho)) dot c(M^(k+1)) <= "tol"$, with
-$hat(rho) = c(M^(k+1)) \/ c(M^k)$ the observed contraction of the
-criterion, is the candidate this bound suggests; it is not benchmarked
-here.
+This candidate is benchmarked as the corrected criteria (@strategies).
+The corrected gradient norm never stops early, at any tolerance from
+$10^(-2)$ to $10^(-10)$: at $10^(-8)$ its errors are 1.00 to 1.05 times
+`tol`, and it stops at the oracle iteration, within 0.5~%, for both values
+of keep. The corrected step length does as well up to $10^(-6)$ (errors at
+most $1.3 dot "tol"$), with errors up to $2.8 dot "tol"$ at $10^(-8)$; the
+corrected relative update keeps the blindness of the Frobenius norm and
+stops early in every run. The corrected descent is recommended, with
+`maxiter` at least 500 when every pair of electrodes is observed together
+(an error of $10^(-8)$ is reached within 446 iterations), more than $10^4$
+otherwise (up to 10601), and the corrected gradient norm is the candidate
+criterion.
 
 = Limits <limits>
 
 The true error is measured against the last iterate of the same run,
 after 500 iterations for most means: a mean that has not converged by
-then, such as Thompson's, cannot be judged below its reference error. The error is
+then cannot be judged below its reference error, such as Thompson's below
+$10^(-4)$ even after 5000 iterations. The error is
 the affine-invariant distance on SPD inputs for every mean, including the
 Wasserstein ones, whose natural metric weighs small eigenvalues less.
 Once the iterates of ALM, BMP and cheap are equal, they are all fixed
@@ -778,15 +803,18 @@ $10^(-10)$, half of the ALM and BMP runs remain unmeasurable.
 The runs use the branch `feature/mean-callback` of the fork
 `sylvchev/pyRiemann`, whose means call a callback after each iteration:
 commit `4686eca`, which includes the corrected descent of the masked means
-(`0dcfa45`), and for ALM, BMP and cheap commit `b45a0d5`, whose callback
-also receives the iterates $M_i^k$. Each SLURM task runs benchopt on one
+(`0dcfa45`), and for ALM, BMP and cheap, and for the reruns of Thompson and of the
+fixed-rank Wasserstein mean, commit `b45a0d5`, whose callback also
+receives the iterates $M_i^k$ (the other means are unchanged). Each SLURM task runs benchopt on one
 dataset configuration, and a later run of a mean replaces its earlier
 runs. The runs behind the results took 1310 CPU hours charged on the
 Margaret cluster (normal partition), 10.3 kWh and 345 gCO2e as estimated by
 GA4HPC, the HPC version of Green Algorithms @lannelongue2021, with 8.6 W
-per core, PUE 1.56 and 33.44 gCO2e/kWh. The whole study, with a first
+per core, PUE 1.56 and 33.44 gCO2e/kWh. The reruns of Thompson and of the fixed-rank Wasserstein mean with
+references after 5000 iterations took 418 more CPU hours, 3.3 kWh and
+110 gCO2e. The whole study, with a first
 campaign that sampled the iterations on a grid (3704 CPU hours, 29.0 kWh,
-970 gCO2e) and the tests, took 5214 CPU hours, 42.3 kWh and 1415 gCO2e;
+970 gCO2e) and the tests, took 5632 CPU hours, 45.6 kWh and 1525 gCO2e;
 about 6.8 kWh of it went to the 27 tasks that hung in
 `make_gaussian_blobs` before they were cancelled. The analysis, run on a
 laptop, is not counted.
@@ -835,15 +863,20 @@ below $2.9 dot "tol"$ (log-det, the worst case; at most $7.9 dot "tol"$).
 The error being itself measured in $d_R$, part of this agreement is by
 construction.
 
-Third, no criterion on a single step is calibrated when a mean converges
-linearly and slowly: the error at the stop is then about
-$rho \/ (1 - rho)$ times `tol`, $rho$ the rate of convergence, as the
-bound @eq-contraction predicts. It is 7 to 640 times `tol` for the masked
-means, 10 to 24 times for the fixed-rank Wasserstein mean on PSD inputs
-with independent kernels, and 11 to 19 times for the Riemannian mean on
-NATOPS with the step length. These criteria are left open; a stop on the
-step times $hat(rho) \/ (1 - hat(rho))$, $hat(rho)$ the observed
-contraction, is the candidate (@masked).
+Third, no criterion on a single step, compared with `tol` as is, is
+calibrated when a mean converges linearly and slowly: the error at the
+stop is then about $rho \/ (1 - rho)$ times `tol`, $rho$ the rate of
+convergence, as the bound @eq-contraction predicts. It is 7 to 640 times
+`tol` for the masked means, 11 to 81 times for the fixed-rank Wasserstein
+mean on PSD inputs with independent kernels, and 11 to 19 times for the
+Riemannian mean on NATOPS with the step length. Multiplying the criterion
+by $hat(rho) \/ (1 - hat(rho))$, $hat(rho)$ its observed contraction,
+corrects it: at $10^(-8)$, the corrected gradient norm of the masked
+means never stops early, the corrected step length of the fixed-rank mean
+does in 0.7~% of the runs, in the first iterations, and both stop at the
+oracle iteration on the slow runs; the corrected step length also removes
+the 9 early stops of the Riemannian mean on NATOPS. It does not help
+Thompson, whose convergence is sublinear (@thompson).
 
 Fourth, the relative update $norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$, as
 cheap to compute as the absolute update, stops early on ill-conditioned
@@ -856,7 +889,7 @@ Fifth, some default values of `maxiter` are too small. The default (50
 for most means, 100 for the power, ALM and masked means) stops log-det
 before $10^(-8)$ on NATOPS, Salinas and the RiemannianGaussian clouds (up
 to 159 iterations), the fixed-rank Wasserstein mean on PSD inputs (up to
-380), and the masked means everywhere (up to 446 iterations when every
+2218), and the masked means everywhere (up to 446 iterations when every
 pair of electrodes is observed together, more than $10^4$ otherwise).
 
 Finally, the smallest usable tolerance is about $10^(-8)$, a floor that
@@ -950,6 +983,8 @@ $10^(-1)$ where it gives none.
     master breaks down).],
 ) <tab-equivariance>
 
+// keep the heading with its first figure
+#pagebreak(weak: true)
 = Calibration figures <calibration>
 
 Same layout and colours as @fig-main, for every mean and criterion of the

@@ -19,20 +19,30 @@ wasserstein,wasserstein,False,grad_bw,0,35,48,1,33,41,1,28,34
 wasserstein,wasserstein,False,rel_update,0,2,4.8,0,5,11,1,12,19
 wasserstein,wasserstein,False,dist_update,1,0,0.22,1,0,0.23,1,0,0.23
 wasserstein,wasserstein,False,abs_update,1,4,1.5,1,4,1.2,4,4,0.55
+wasserstein,wasserstein,False,grad_bw_corrected,0,91,4e+02,1,91,7.2e+03,1,90,2.5e+03
+wasserstein,wasserstein,False,dist_update_corrected,1,0,2.8,1,0,1.1,1,0,0.97
 wasserstein,wasserstein_rank rank=full,False,grad_bw,0,36,48,0,34,52,0,33,41
 wasserstein,wasserstein_rank rank=full,False,rel_update,0,2,4.9,0,6,12,0,13,25
 wasserstein,wasserstein_rank rank=full,False,dist_update,0,0,0.23,0,0,0.23,0,0,0.23
 wasserstein,wasserstein_rank rank=full,False,abs_update,0,6,79,0,7,8e+03,3,7,1e+06
-wasserstein,wasserstein_rank rank=data,True,grad_bw,0,13,32,0,12,24,0,8,15
-wasserstein,wasserstein_rank rank=data,True,rel_update,0,21,1.6e+02,0,19,1.3e+02,0,15,72
-wasserstein,wasserstein_rank rank=data,True,dist_update,0,13,31,0,12,23,0,7,14
-wasserstein,wasserstein_rank rank=data,True,abs_update,3,19,1.7e+03,3,27,1.6e+05,12,30,1.5e+07
-thompson_ale,thompson,False,abs_update,3,37,28,-,-,-,-,-,-
-thompson_ale,thompson,False,rel_update,0,96,54,-,-,-,-,-,-
-thompson_ale,thompson,False,dist_update,0,84,26,-,-,-,-,-,-
+wasserstein,wasserstein_rank rank=full,False,grad_bw_corrected,0,91,4e+02,0,92,6.5e+03,0,91,2.7e+03
+wasserstein,wasserstein_rank rank=full,False,dist_update_corrected,0,0,2.7,0,0,1.1,0,0,0.97
+wasserstein,wasserstein_rank rank=data,True,grad_bw,0,14,36,0,16,33,0,16,36
+wasserstein,wasserstein_rank rank=data,True,rel_update,0,22,1.7e+02,0,22,1.4e+02,0,22,1.6e+02
+wasserstein,wasserstein_rank rank=data,True,dist_update,0,14,35,0,15,32,0,15,35
+wasserstein,wasserstein_rank rank=data,True,abs_update,0,19,1.8e+03,1,26,1.8e+05,12,30,1.8e+07
+wasserstein,wasserstein_rank rank=data,True,grad_bw_corrected,0,15,18,0,29,1.4e+02,0,15,25
+wasserstein,wasserstein_rank rank=data,True,dist_update_corrected,0,0,1.1,0,0,2.2,0,1,1
+thompson_ale,thompson,False,abs_update,5,49,1.7e+02,0,100,1.9e+02,-,-,-
+thompson_ale,thompson,False,rel_update,0,98,1.2e+02,0,100,1.3e+02,-,-,-
+thompson_ale,thompson,False,dist_update,0,92,57,0,100,81,-,-,-
+thompson_ale,thompson,False,dist_update_corrected,1,49,2.2e+02,0,0,1.4,-,-,-
+thompson_ale,thompson,False,rel_update_corrected,0,73,3.4e+02,0,40,1.2e+03,-,-,-
 thompson_ale,ale,False,abs_update,2,6,1.1e+02,3,7,1.1e+04,5,7,1.3e+06
 thompson_ale,ale,False,rel_update,0,0,0.89,0,0,0.81,0,0,0.79
 thompson_ale,ale,False,dist_update,0,0,0.12,0,0,0.11,0,0,0.13
+thompson_ale,ale,False,dist_update_corrected,0,0,0.83,0,0,0.76,0,0,0.73
+thompson_ale,ale,False,rel_update_corrected,0,2,6.5,0,2,7.2,0,4,8.8
 alm_bmp_cheap,alm,False,first_update,0,0,1.8e-04,0,0,1.9e-03,0,0,0.19
 alm_bmp_cheap,alm,False,spread_iteration,0,0,1.5e-03,0,0,1.9e-03,0,0,0.19
 alm_bmp_cheap,alm,False,spread_progression_max,0,0,7.8e-05,0,0,1.9e-03,0,0,0.19
@@ -49,7 +59,13 @@ masked,maskedmean_riemann,False,residual,100,nan,-,100,nan,-,100,nan,-
 masked,maskedmean_riemann,False,grad_riemann,0,92,7.2e+02,0,91,8.1e+02,0,90,4.7e+02
 masked,maskedmean_riemann,False,rel_update,0,100,1.3e+04,0,100,2.3e+05,0,100,1.7e+05
 masked,maskedmean_riemann,False,abs_update,0,100,8.5e+02,0,100,1e+03,0,100,4.6e+02
+masked,maskedmean_riemann,False,grad_riemann_corrected,0,0,1.1,0,0,1.1,0,0,1
+masked,maskedmean_riemann,False,dist_update_corrected,0,0,1,0,0,1.2,0,0,2.3
+masked,maskedmean_riemann,False,rel_update_corrected,0,100,3.6e+03,0,100,3.1e+03,0,100,3e+03
 masked,nanmean_riemann,False,residual,100,nan,-,100,nan,-,100,nan,-
 masked,nanmean_riemann,False,grad_riemann,0,83,7.2e+02,0,82,8.2e+02,0,90,4.8e+02
 masked,nanmean_riemann,False,rel_update,0,100,1.3e+04,0,100,2.3e+05,0,100,1.8e+05
 masked,nanmean_riemann,False,abs_update,0,100,8.5e+02,0,100,1e+03,0,100,4.8e+02
+masked,nanmean_riemann,False,grad_riemann_corrected,0,0,1.1,0,0,1.1,0,0,1.1
+masked,nanmean_riemann,False,dist_update_corrected,0,0,1,0,0,1.2,0,0,2.6
+masked,nanmean_riemann,False,rel_update_corrected,0,100,4e+03,0,100,3.1e+03,0,100,3.1e+03
