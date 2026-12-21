@@ -22,10 +22,12 @@
     with up to 873 runs per mean. Rounding bounds the reachable error at
     about $epsilon dot "cond"(M)$, which makes $10^(-8)$ the smallest
     tolerance to use on most data. A criterion, a tolerance and a maximum
-    number of iterations are recommended for each mean, except where the
-    mean converges too slowly for a criterion on a single step to be
-    calibrated: the Thompson and masked means, and the fixed-rank
-    Wasserstein mean on PSD inputs. These recommendations are implemented
+    number of iterations are recommended for each mean but Thompson's,
+    which converges sublinearly. Where a mean converges linearly but
+    slowly, as the masked means and the fixed-rank Wasserstein mean on PSD
+    inputs, a criterion on a single step is calibrated only once multiplied
+    by $hat(rho) \/ (1 - hat(rho))$, $hat(rho)$ its observed contraction
+    over the last iteration. These recommendations are implemented
     in pyRiemann\#534, \#537 and \#544.
   ],
   accepted: none,
@@ -107,7 +109,7 @@
   "power p=-0.5|False": (rec: "residual", cur: "residual"),
   "wasserstein|False": (rec: "dist_update", cur: none),
   "wasserstein_rank rank=full|False": (rec: "dist_update", cur: none),
-  "wasserstein_rank rank=data|True": (rec: none, cur: none),
+  "wasserstein_rank rank=data|True": (rec: "dist_update_corrected", cur: none),
   "thompson|False": (rec: none, cur: "abs_update"),
   "ale|False": (rec: "dist_update", cur: none),
   "alm|False": (rec: "spread_iteration", cur: "first_update"),
@@ -216,11 +218,11 @@ iterations recommended for each mean.
     [`logdet`], [change], [step length instead of the absolute update, `maxiter` 200], [\#537],
     [`power`], [keep], [--], [\#537],
     [`wasserstein`], [change], [step length; factor iteration for SPD inputs too], [\#537],
-    [`wasserstein`, `rank`], [open], [step length on SPD inputs; no calibrated criterion on PSD inputs, `maxiter` 500], [\#537],
+    [`wasserstein`, `rank`], [change], [step length on SPD inputs, corrected step length on PSD inputs; `maxiter` 2500], [\#537],
     [`thompson`], [open], [no calibrated criterion found], [\#537],
     [`ale`], [change], [step length, `maxiter` 100], [\#537],
     [`alm`, `bmp`, `cheap`], [change], [spread of the iterates around their mean, `spread_iteration`; `maxiter` 50 for ALM], [\#534, \#537],
-    [masked, NaN], [open], [corrected descent, `maxiter` $>= 500$; no calibrated criterion], [\#544],
+    [masked, NaN], [change], [corrected descent, corrected gradient norm; `maxiter` 1000], [\#544],
     table.hline(),
   ),
   caption: [Keep or change the stopping criterion of each mean, and the
@@ -382,7 +384,8 @@ Each mean runs once per dataset configuration and repetition, three times
 per configuration, with `tol = 0`, so that it does not stop before
 `maxiter` $= K$, and a callback records every iterate $M^0, dots, M^K$
 (@limits). $K$ is 500 for most means, 50 for ALM, BMP and cheap, whose
-iterates stop moving after a few tens of iterations, and 20000 for the
+iterates stop moving after a few tens of iterations, 5000 for Thompson
+and for the fixed-rank Wasserstein mean on PSD inputs, and 20000 for the
 masked means, which converge slowly. The reference $M_"ref"$ is the last
 of these iterates, or the last valid one after a breakdown (an iterate not
 finite, or not positive definite on SPD inputs). The error
@@ -421,7 +424,7 @@ should not notice, and a good criterion should not either.
   kind: "algorithm",
   supplement: [Algorithm],
   pseudocode-list(booktabs: true, numbered-title: [Evaluation of a rule $(c, "tol")$ on one run])[
-    + run Algorithm 1 with `tol` $= 0$, `maxiter` $= K$; record $M^0, dots, M^K$ #h(1fr) $K = 500$, 50 or 20000
+    + run Algorithm 1 with `tol` $= 0$, `maxiter` $= K$; record $M^0, dots, M^K$ #h(1fr) $K = 500$, 50, 5000 or 20000
     + $M_"ref" <- M^K$, or the last valid iterate
     + *for* $k = 1, dots, K$ *do*
       + record $c(M^k)$ and $e(M^k) = d_R (M^k, M_"ref")$
@@ -648,9 +651,8 @@ $2.2 dot "tol"$; on independent kernels it stops at the oracle iteration,
 with errors up to $1.0005 dot "tol"$. Its only early stops, 3 of the 162
 runs on common kernels at $10^(-8)$ with errors up to $10.7 dot "tol"$,
 come in the first 7 iterations, where one ratio is a poor estimate of the
-rate. pyRiemann\#537 stops this mean on the relative BW length of the
-step, with `maxiter` 500, which leaves 21 of these 162 runs above
-$10^(-8)$.
+rate. The corrected step length is recommended for this mean, with
+`maxiter` 2500 (pyRiemann\#537).
 
 == Thompson and ALE means <thompson>
 
@@ -781,8 +783,8 @@ corrected relative update keeps the blindness of the Frobenius norm and
 stops early in every run. The corrected descent is recommended, with
 `maxiter` at least 500 when every pair of electrodes is observed together
 (an error of $10^(-8)$ is reached within 446 iterations), more than $10^4$
-otherwise (up to 10601), and the corrected gradient norm is the candidate
-criterion.
+otherwise (up to 10601), and the corrected gradient norm as its
+criterion (pyRiemann\#544).
 
 = Limits <limits>
 
@@ -843,12 +845,12 @@ depend on the conditioning of the data either (@tab-criteria).
     [`riemann`], [gradient norm $norm(J)_F$, $10^(-8)$], [keep], [$10^(-8)$], [50],
     [`logdet`], [absolute update, $10^(-4)$], [step length $d_R (M^(k+1), M^k)$], [$10^(-8)$], [200],
     [`power`], [fixed-point residual, $10^(-9)$], [keep], [$10^(-8)$], [100],
-    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [500],
-    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); none found (PSD inputs)], [$10^(-8)$], [500],
+    [`wasserstein`], [absolute $norm(J)_F$, $10^(-8)$], [step length; factor iteration], [$10^(-8)$], [2500],
+    [`wasserstein`, `rank`], [absolute factor update, $10^(-8)$], [step length (SPD inputs); corrected step length (PSD inputs)], [$10^(-8)$], [2500],
     [`thompson`], [absolute update, $10^(-6)$], [none found], [--], [--],
     [`ale`], [$d_R (I, "diag" delta)$, $10^(-6)$], [step length], [$10^(-8)$], [100],
     [`alm`, `bmp`, `cheap`], [`first_update`, on the first iterate], [`spread_iteration` (\#534)], [$10^(-8)$], [50],
-    [masked, NaN], [direction of master, $10^(-8)$], [none found (corrected descent)], [--], [$>= 500$],
+    [masked, NaN], [direction of master, $10^(-8)$], [corrected gradient norm (corrected descent)], [$10^(-8)$], [1000],
     table.hline(),
   ),
   caption: [Recommended stopping rule of each mean.],
@@ -875,8 +877,9 @@ corrects it: at $10^(-8)$, the corrected gradient norm of the masked
 means never stops early, the corrected step length of the fixed-rank mean
 does in 0.7~% of the runs, in the first iterations, and both stop at the
 oracle iteration on the slow runs; the corrected step length also removes
-the 9 early stops of the Riemannian mean on NATOPS. It does not help
-Thompson, whose convergence is sublinear (@thompson).
+the 9 early stops of the Riemannian mean on NATOPS. It is recommended for
+the masked means and for the fixed-rank mean on PSD inputs; it does not
+help Thompson, whose convergence is sublinear (@thompson).
 
 Fourth, the relative update $norm(M^(k+1) - M^k)_F \/ norm(M^k)_F$, as
 cheap to compute as the absolute update, stops early on ill-conditioned
@@ -923,7 +926,10 @@ criterion of its own that does as well. @tab-reco gives the rule for each
 mean. For the rules that change, `maxiter` is the next round number above
 the largest number of iterations the recommended rule needed at
 $10^(-8)$ over all datasets, except the full-rank Wasserstein mean, which
-shares the 500 of the fixed-rank mean; the others keep their default.
+shares the 2500 of the fixed-rank mean, and the masked means, whose 1000
+suffices when every pair of electrodes is observed together (446
+iterations) but not otherwise (up to 10601); the others keep their
+default.
 
 #show: appendix
 
