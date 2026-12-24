@@ -45,10 +45,16 @@
 #let todo(body) = text(fill: rgb("#c62828"))[[#body]]
 #let bad = rgb("#c62828")
 // 95th percentile of q in the result tables: dark green up to 1, light
-// green below 10, bold red from 10 (AA contrast on white, the two greens
-// 17 apart in OKLab)
-#let q-good = rgb("#004f45")
-#let q-fair = rgb("#118578")
+// green below 10, red from 10 as its order of magnitude, as in the report
+// of benchmark_jointdiag (L* 50 and 64, the dark green no longer close to
+// black)
+#let q-good = rgb("#008763")
+#let q-fair = rgb("#4DAF4A")
+// order of magnitude of a ratio of at least 10: > 10, > 10^2...
+#let order(x) = {
+  let e = calc.floor(calc.log(x, base: 10))
+  [#sym.gt#h(0.15em)#if e == 1 [10] else [10#super[#e]]]
+}
 
 // Squares of the result tables: teal / vermilion, checked for colour-blind
 // readers (dataviz validator, worst pair Delta E 8.5)
@@ -149,7 +155,7 @@
       // colour from the unrounded value, so that 1.04 is not taken for 1
       let x = by-family.at((r.mean, r.psd, r.crit, tol, "all").join("|")).err_over_tol_95
       let num = if p95 == "-" { [–] }
-        else if float(x) >= 10 { text(fill: bad, weight: "bold", fmt(p95)) }
+        else if float(x) >= 10 { text(fill: bad, order(float(x))) }
         else { text(fill: if float(x) <= 1 { q-good } else { q-fair }, weight: w, fmt(p95)) }
       cells.push(box(stack(dir: ltr, spacing: 0.5pt, ..squares)) + h(2pt) + box(width: 2.8em, align(right, num)))
     }
@@ -440,8 +446,8 @@ In the tables of @results (SPD inputs, but for the last block of
 @tab-wasserstein), each cell has one mark per
 dataset family (#family-legend), then the 95th percentile of $q$
 over all the datasets, in #text(fill: q-good)[dark green] up to 1, in
-#text(fill: q-fair)[light green] below 10 and in #text(fill: bad,
-weight: "bold")[bold red] from 10. The row of the criterion recommended
+#text(fill: q-fair)[light green] below 10 and in #text(fill: bad)[red]
+from 10, as its order of magnitude ($> 10$, $> 10^2$...). The row of the criterion recommended
 for each mean in @tab-reco is in bold, and † marks the current rule of
 pyRiemann when it is one of the criteria of the table. The colour of a
 mark says how the rule stops on that family, with the outcomes
@@ -557,7 +563,7 @@ the same figure for every mean and criterion of the tables.
 #figure(
   placement: auto,
   crit-table("riemann"),
-  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of $q$, the error over `tol`, over all the datasets (@protocol), in #text(fill: q-good)[dark green] up to 1, #text(fill: q-fair)[light green] below 10, #text(fill: bad, weight: "bold")[bold red] from 10. Bold: the recommended criterion; †: the current rule.],
+  caption: [Stops of each criterion for the Riemann, log-det and power means (SPD inputs). Marks, one per dataset family: #family-legend. Colour: #sq("good") every stop below `tol`; #sq("fair") none early; #sq("some") some runs never stop or stop early; #sq("poor") 10~% or more; #sq("empty") no measurable run. Number: 95th percentile of $q$, the error over `tol`, over all the datasets (@protocol), in #text(fill: q-good)[dark green] up to 1, #text(fill: q-fair)[light green] below 10, #text(fill: bad)[red] from 10, as its order of magnitude. Bold: the recommended criterion; †: the current rule.],
 ) <tab-riemann>
 
 #figure(
